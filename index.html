@@ -17,6 +17,7 @@
 <form id="form" autocomplete="off">
   <div class="chips" id="types"></div>
   <label>Date <input type="date" id="date" required></label>
+  <p id="plan" class="hint"></p>
   <div id="pull" class="block">
     <div class="row">
       <label>Séance <select id="kind"><option value="volume">Volume</option><option value="lourd">Lourd</option><option value="test">Test max</option></select></label>
@@ -27,6 +28,17 @@
       <label class="notest">Séries <input type="number" id="sets" min="1" max="60" inputmode="numeric"></label>
       <label class="notest">Reps/série <input type="number" id="reps" min="1" max="50" inputmode="numeric"></label>
     </div>
+  </div>
+  <div id="moves" class="block">
+    <div class="chips" id="tags"><label><input type="checkbox" value="Sparring"> Sparring</label><label><input type="checkbox" value="Technique"> Technique</label><label><input type="checkbox" value="Défense"> Défense</label></div>
+    <label id="maxlabel">Efforts maximaux (nombre) <input type="number" id="maxEfforts" min="0" max="100" inputmode="numeric"></label>
+    <div class="chips" id="templates"></div>
+    <div id="exlist"></div>
+    <label>Ajouter un exercice <select id="addex"></select></label>
+  </div>
+  <div id="climb" class="block row">
+    <label>Blocs avant douleur 5/10 <input type="number" id="before5" min="0" max="200" inputmode="numeric"></label>
+    <label>Retour à 2/10 (min) <input type="number" id="back2" min="0" max="600" inputmode="numeric"></label>
   </div>
   <div id="sport" class="block row">
     <label>Durée (min) <input type="number" id="duration" min="0" max="600" inputmode="numeric"></label>
@@ -47,7 +59,7 @@
 <section id="tab-log" hidden>
   <h2>Avant-bras au réveil</h2><div id="chart"></div>
   <h2>Tests max (kg de lest)</h2><div id="tests"></div>
-  <h2>Historique</h2><ul id="history"></ul>
+  <h2>Historique</h2><div id="history"></div>
 </section>
 <section id="tab-set" hidden>
   <h2>Synchronisation GitHub</h2>
@@ -56,7 +68,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 4</p>
+  <p class="hint">Version 5</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Programme</h2>
   <label>Début (lundi de la semaine 1) <input type="date" id="start"></label>
@@ -74,6 +86,7 @@
   <button data-tab="set">Réglages</button>
 </nav>
 <script src="program.js"></script>
+<script src="exercises.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -80,10 +80,13 @@ async function sync() {
 /* ---------- programme ---------- */
 function weekInfo(date) {
   const wk = monday(date), start = monday(data.settings.start);
-  const done = Object.entries(data.weeks).filter(([k, v]) => v.validated && k >= start && k < wk).length;
-  const i = Math.min(done, PROGRAM.length - 1), row = PROGRAM[i];
+  const cur = monday(today()), base = wk < cur ? wk : cur;
+  const done = Object.entries(data.weeks).filter(([k, v]) => v.validated && k >= start && k < base).length;
+  // Date future : on suppose que les semaines d'ici là sont toutes validées.
+  const ahead = wk > cur ? Math.max(0, Math.round((parse(wk) - parse(cur > start ? cur : start)) / 6048e5)) : 0;
+  const i = Math.min(done + ahead, PROGRAM.length - 1), row = PROGRAM[i];
   const load = Math.max(0, row.load - (row.light ? 0 : data.settings.offset || 0));
-  return { wk, start, i, row, load, before: wk < start };
+  return { wk, start, i, row, load, before: wk < start, future: wk > cur };
 }
 const lastTest = grip => live().find(e => e.type === 'tractions' && e.kind === 'test' && e.grip === grip && e.load != null);
 function heavyText(friday) {
@@ -141,11 +144,42 @@ function setType(t) {
   for (const b of $('types').children) b.classList.toggle('on', b.dataset.type === t);
   $('pull').hidden = t !== 'tractions';
   $('sport').hidden = t === 'tractions' || t === 'reveil';
+  $('moves').hidden = t !== 'bras' && t !== 'renfo';
+  $('tags').hidden = $('maxlabel').hidden = t !== 'bras';
+  $('climb').hidden = t !== 'bloc';
+  if (!$('moves').hidden) buildMoves(t);
+  showPlan();
   document.querySelector('.effort').hidden = t === 'course';
   document.querySelector('.dist').hidden = t !== 'course';
   $('armlabel').textContent = t === 'reveil' ? 'Avant-bras au réveil (0-10)' : 'Avant-bras à la fin (0-10)';
   syncKind();
 }
+/* ---------- exercices ---------- */
+let moves = [];
+const lastMove = name => { for (const e of live()) { const m = (e.ex || []).find(x => x.name === name); if (m) return m; } return null; };
+// Reprend les dernières valeurs saisies pour cet exercice, sinon la dose du plan.
+const newMove = (name, sets = null, reps = null) => ({ name, sets, reps, load: null, ...lastMove(name) });
+function buildMoves(t) {
+  if (moves.kind !== t) { moves = []; moves.kind = t; }
+  $('addex').innerHTML = '<option value="">Choisir…</option>' + EXERCISES[t].map(n => `<option>${esc(n)}</option>`).join('');
+  $('templates').innerHTML = Object.keys(TEMPLATES[t]).map(n => `<button type="button" data-tpl="${esc(n)}">${esc(n)}</button>`).join('');
+  drawMoves();
+}
+function drawMoves() {
+  $('exlist').innerHTML = moves.map((m, i) => `<div class="ex"><b>${esc(m.name)}</b>
+    ${[['sets', 'Séries'], ['reps', 'Reps'], ['load', 'Kg']].map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')}
+    <button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button></div>`).join('');
+}
+$('addex').onchange = () => { if ($('addex').value) moves.push(newMove($('addex').value)); $('addex').value = ''; drawMoves(); };
+$('templates').onclick = ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  for (const [n, s, r] of TEMPLATES[type][b.dataset.tpl]) if (!moves.some(m => m.name === n)) moves.push(newMove(n, s, r));
+  drawMoves();
+};
+$('exlist').oninput = ev => { const d = ev.target.dataset; if (d.f) moves[d.i][d.f] = ev.target.value === '' ? null : Number(ev.target.value); };
+$('exlist').onclick = ev => { const b = ev.target.closest('button[data-rm]'); if (b) { moves.splice(Number(b.dataset.rm), 1); drawMoves(); } };
+
 function syncKind() {
   const test = $('kind').value === 'test';
   document.querySelectorAll('.notest').forEach(el => el.hidden = test);
@@ -153,7 +187,13 @@ function syncKind() {
   $('load').required = type === 'tractions';
   $('arm').required = type === 'reveil';
 }
+function showPlan() {
+  if (type !== 'tractions' || !$('date').value) return $('plan').textContent = '';
+  const w = weekInfo($('date').value);
+  $('plan').textContent = `${w.before ? 'Avant le début · aperçu ' : ''}${w.row.label}${w.future ? ' (si tout est validé d’ici là)' : ''} : ${w.row.reps} reps à +${w.load} kg, ${w.row.grip.toLowerCase()} · vendredi : ${w.row.friday.toLowerCase()}`;
+}
 function prefill() {
+  showPlan();
   if (editing || !$('date').value) return;
   const w = weekInfo($('date').value), k = $('kind').value;
   if (k === 'volume') { $('grip').value = w.row.grip; $('load').value = w.load; }
@@ -168,6 +208,7 @@ function prefill() {
 function reset() {
   editing = null;
   $('form').reset();
+  moves = [];
   $('date').value = today();
   $('cancel').hidden = true;
   setType(type); prefill();
@@ -179,7 +220,7 @@ for (const [k, label] of Object.entries(TYPES)) {
   $('types').append(b);
 }
 $('kind').onchange = () => { syncKind(); prefill(); };
-$('date').onchange = prefill;
+$('date').onchange = $('date').oninput = prefill;
 $('cancel').onclick = reset;
 $('form').onsubmit = ev => {
   ev.preventDefault();
@@ -192,6 +233,9 @@ $('form').onsubmit = ev => {
   } else if (type !== 'reveil') {
     Object.assign(e, { duration: num('duration') });
     if (type === 'course') e.distance = num('distance'); else e.effort = num('effort');
+    if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
+    if (type === 'bras' || type === 'renfo') e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load }));
+    if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
   }
   data.entries[id] = e; persist(); reset(); render(); sync();
   $('msg').textContent = 'Séance enregistrée.';
@@ -205,6 +249,11 @@ function describe(e) {
   if (e.duration != null) p.push(e.duration + ' min');
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
+  if (e.tags && e.tags.length) p.push(e.tags.join(', ').toLowerCase());
+  if (e.maxEfforts != null) p.push(e.maxEfforts + ' efforts max');
+  if (e.before5 != null) p.push(e.before5 + ' blocs avant 5/10');
+  if (e.back2 != null) p.push('retour à 2/10 en ' + e.back2 + ' min');
+  for (const m of e.ex || []) p.push(m.name + (m.sets != null ? ` ${m.sets}×${m.reps ?? '?'}` : '') + (m.load != null ? ` à ${m.load} kg` : ''));
   if (e.arm != null) p.push('avant-bras ' + e.arm + '/10');
   if (e.elbow !== 'ok') p.push('coude : ' + (e.elbow === 'gene' ? 'gêne' : 'douleur'));
   return p.join(' · ');
@@ -223,10 +272,32 @@ function renderLog() {
   const done = live().filter(e => e.type === 'tractions' && e.kind === 'test').reverse();
   $('tests').innerHTML = (done.length ? `<table><tr><th>Date</th><th>Prise</th><th>Max</th></tr>${done.map(e => `<tr><td>${esc(fr(e.date))}</td><td>${esc(e.grip)}</td><td>+${esc(e.load)}</td></tr>`).join('')}</table>` : '<p class="mut">Aucun test pour l’instant.</p>')
     + `<p class="mut">Attendu pour viser +50 (départ supposé +28) :</p><table><tr><th>Période 2027</th><th>Pronation</th><th>Neutre</th><th>Large</th></tr>${EXPECTED.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
-  const list = live();
-  $('history').innerHTML = list.length ? list.slice(0, 100).map(e => `<li><div><b>${esc(TYPES[e.type])}</b> <span class="mut">${esc(fr(e.date))}</span><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
-    <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button></li>`).join('') : '<li class="mut">Rien pour l’instant.</li>';
+  drawHistory();
 }
+const open = new Set();
+const item = e => `<div class="item"><div><b>${esc(TYPES[e.type])}</b><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
+  <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button></div>`;
+function drawHistory() {
+  const days = new Map();
+  for (const e of live()) { if (!days.has(e.date)) days.set(e.date, []); days.get(e.date).push(e); }
+  $('history').innerHTML = [...days].slice(0, 90).map(([date, list]) => {
+    // Les séries de volume de même prise et même lest sont réunies sur une ligne.
+    const groups = new Map();
+    for (const e of [...list].reverse()) {
+      const k = e.type === 'tractions' && e.kind === 'volume' ? `${date}|${e.grip}|${e.load}` : e.id;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(e);
+    }
+    const total = list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + e.sets * e.reps, 0);
+    return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}</h3>${[...groups].map(([k, g]) => {
+      if (g.length === 1) return item(g[0]);
+      const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
+      const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = g.some(e => e.elbow !== 'ok');
+      return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${Math.max(...arms)}/10` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+    }).join('')}</div>`;
+  }).join('') || '<p class="mut">Rien pour l’instant.</p>';
+}
+$('history').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? open.add(k) : open.delete(k); }, true);
 $('history').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;
@@ -237,8 +308,10 @@ $('history').addEventListener('click', ev => {
   } else {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
-    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'note']) if (e[f] != null) $(f).value = e[f];
-    syncKind(); $('cancel').hidden = false; show('add');
+    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
+    moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
+    for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
+    syncKind(); showPlan(); $('cancel').hidden = false; show('add');
   }
 });
 

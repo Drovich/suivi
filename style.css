@@ -26,9 +26,19 @@ nav button.on{color:var(--acc);font-weight:700}
 progress{width:100%;height:12px;accent-color:var(--acc)}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
-ul{list-style:none;padding:0;margin:0}
-li{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:8px;align-items:flex-start}
-li div{flex:1;min-width:0;overflow-wrap:anywhere}
-li button{padding:6px 10px;font-size:13px}
+.day h3{font-size:15px;margin:0 0 4px}
+.item{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.item>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.item button,.ex button{padding:6px 10px;font-size:13px}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer}
+details .item{padding-left:12px}
+#tags{margin-top:10px}
+#tags label{display:flex;gap:6px;align-items:center;margin:0;color:var(--fg);font-size:15px}
+#tags input{width:auto;margin:0}
+#templates{margin-top:12px}
+.ex{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}
+.ex b{grid-column:1/-1;font-size:14px}
+.ex label{margin:0}
 svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}
