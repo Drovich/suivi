@@ -43,6 +43,7 @@ function status(t) { $('sync').textContent = t; }
 async function sync() {
   const c = cfg();
   if (!c || !c.token) return status('local');
+  if (!c.owner || !c.repo) return status('réglages incomplets : pseudo ou dépôt vide');
   if (!navigator.onLine) return status('hors ligne, envoi plus tard');
   if (syncing) { again = true; return; }
   syncing = true; status('synchro…');
@@ -245,7 +246,7 @@ $('history').addEventListener('click', ev => {
 function fillSettings() {
   if (document.activeElement && $('tab-set').contains(document.activeElement)) return;
   const c = cfg() || {};
-  $('owner').value = c.owner || ''; $('repo').value = c.repo || ''; $('token').value = c.token || '';
+  $('owner').value = c.owner || ''; $('repo').value = c.repo || 'suivi-data'; $('token').value = c.token || '';
   $('start').value = data.settings.start; $('bw').value = data.settings.bw; $('offset').value = data.settings.offset;
 }
 $('connect').onclick = () => {
