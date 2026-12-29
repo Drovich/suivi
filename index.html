@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#1f6f54">
+<title>Suivi entraînement</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Suivi</h1><span id="sync">local</span></header>
+<main>
+<section id="tab-add">
+<form id="form" autocomplete="off">
+  <div class="chips" id="types"></div>
+  <label>Date <input type="date" id="date" required></label>
+  <div id="pull" class="block">
+    <div class="row">
+      <label>Séance <select id="kind"><option value="volume">Volume</option><option value="lourd">Lourd</option><option value="test">Test max</option></select></label>
+      <label>Prise <select id="grip"><option>Neutre</option><option>Supination</option><option>Pronation</option><option>Large</option></select></label>
+    </div>
+    <div class="row">
+      <label>Lest (kg) <input type="number" id="load" min="0" max="100" step="1" inputmode="numeric"></label>
+      <label class="notest">Séries <input type="number" id="sets" min="1" max="60" inputmode="numeric"></label>
+      <label class="notest">Reps/série <input type="number" id="reps" min="1" max="50" inputmode="numeric"></label>
+    </div>
+  </div>
+  <div id="sport" class="block row">
+    <label>Durée (min) <input type="number" id="duration" min="0" max="600" inputmode="numeric"></label>
+    <label class="effort">Intensité (1-10) <input type="number" id="effort" min="1" max="10" inputmode="numeric"></label>
+    <label class="dist">Distance (km) <input type="number" id="distance" min="0" step="0.1" inputmode="decimal"></label>
+  </div>
+  <div class="row">
+    <label><span id="armlabel">Avant-bras (0-10)</span> <input type="number" id="arm" min="0" max="10" inputmode="numeric"></label>
+    <label>Coude / biceps <select id="elbow"><option value="ok">Rien</option><option value="gene">Gêne</option><option value="douleur">Douleur</option></select></label>
+  </div>
+  <label>Ressenti <textarea id="note" rows="3"></textarea></label>
+  <button type="submit" id="save">Enregistrer</button>
+  <button type="button" id="cancel" class="ghost" hidden>Annuler la modification</button>
+  <p id="msg" role="status"></p>
+</form>
+</section>
+<section id="tab-week" hidden><div id="week"></div></section>
+<section id="tab-log" hidden>
+  <h2>Avant-bras au réveil</h2><div id="chart"></div>
+  <h2>Tests max (kg de lest)</h2><div id="tests"></div>
+  <h2>Historique</h2><ul id="history"></ul>
+</section>
+<section id="tab-set" hidden>
+  <h2>Synchronisation GitHub</h2>
+  <label>Propriétaire (ton pseudo) <input id="owner" autocapitalize="off"></label>
+  <label>Dépôt privé des données <input id="repo" autocapitalize="off" placeholder="suivi-data"></label>
+  <label>Jeton d'accès <input type="password" id="token"></label>
+  <button type="button" id="connect">Enregistrer et synchroniser</button>
+  <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
+  <h2>Programme</h2>
+  <label>Début (lundi de la semaine 1) <input type="date" id="start"></label>
+  <label>Poids de corps (kg) <input type="number" id="bw" min="40" max="150" step="0.5"></label>
+  <label>Charge retirée du tableau (kg, règle d'ajustement) <input type="number" id="offset" min="0" max="50"></label>
+  <h2>Sauvegarde</h2>
+  <button type="button" id="export" class="ghost">Exporter un fichier</button>
+  <label>Importer un fichier <input type="file" id="import" accept="application/json"></label>
+</section>
+</main>
+<nav>
+  <button data-tab="add" class="on">Séance</button>
+  <button data-tab="week">Semaine</button>
+  <button data-tab="log">Suivi</button>
+  <button data-tab="set">Réglages</button>
+</nav>
+<script src="program.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

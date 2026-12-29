@@ -1,0 +1,280 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const KEY = 'suivi:data', CFG = 'suivi:github', FILE = 'seances.json';
+const TYPES = { tractions: 'Tractions', reveil: 'Réveil', bras: 'Bras de fer', bloc: 'Bloc', renfo: 'Renfo', course: 'Course', autre: 'Autre' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const monday = s => { const d = parse(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return iso(d); };
+const today = () => iso(new Date());
+const fr = s => parse(s).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const num = id => $(id).value === '' ? null : Number($(id).value);
+
+const empty = () => ({ version: 1, entries: {}, weeks: {}, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
+// Fusion : pour chaque élément, la modification la plus récente gagne.
+function merge(a, b) {
+  const out = empty();
+  for (const part of ['entries', 'weeks']) {
+    for (const src of [a, b]) for (const [k, v] of Object.entries((src && src[part]) || {})) {
+      if (!out[part][k] || v.updatedAt > out[part][k].updatedAt) out[part][k] = v;
+    }
+  }
+  for (const src of [a, b]) if (src && src.settings && src.settings.updatedAt >= out.settings.updatedAt) out.settings = src.settings;
+  return out;
+}
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
+
+let data = empty();
+try { data = merge(empty(), JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* première ouverture */ }
+const persist = () => localStorage.setItem(KEY, JSON.stringify(data));
+const live = () => Object.values(data.entries).filter(e => !e.deleted)
+  .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+
+/* ---------- synchronisation GitHub ---------- */
+const cfg = () => { try { return JSON.parse(localStorage.getItem(CFG)); } catch (e) { return null; } };
+const toB64 = s => { let bin = ''; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b); return btoa(bin); };
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+let syncing = false, again = false;
+function status(t) { $('sync').textContent = t; }
+async function sync() {
+  const c = cfg();
+  if (!c || !c.token) return status('local');
+  if (!navigator.onLine) return status('hors ligne, envoi plus tard');
+  if (syncing) { again = true; return; }
+  syncing = true; status('synchro…');
+  const url = `https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}/contents/${FILE}`;
+  const headers = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const got = await fetch(url, { headers, cache: 'no-store' });
+      let remote = null, sha;
+      if (got.ok) { const j = await got.json(); sha = j.sha; remote = JSON.parse(fromB64(j.content)); }
+      else if (got.status !== 404) throw new Error(got.status === 401 ? 'jeton refusé' : 'erreur ' + got.status);
+      data = merge(remote, data); persist();
+      if (remote && stable(remote) === stable(data)) break;
+      const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ message: 'Mise à jour des séances', content: toB64(JSON.stringify(data, null, 1)), sha }) });
+      if (put.ok) break;
+      if ((put.status === 409 || put.status === 422) && attempt < 3) continue;
+      throw new Error(put.status === 404 ? 'dépôt introuvable ou jeton sans accès' : put.status === 403 ? 'jeton sans droit d’écriture' : 'erreur ' + put.status);
+    }
+    status('synchronisé ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+    render(); fillSettings();
+  } catch (e) {
+    status('non synchronisé : ' + (e instanceof TypeError ? 'réseau' : e.message));
+  } finally {
+    syncing = false;
+    if (again) { again = false; sync(); }
+  }
+}
+
+/* ---------- programme ---------- */
+function weekInfo(date) {
+  const wk = monday(date), start = monday(data.settings.start);
+  const done = Object.entries(data.weeks).filter(([k, v]) => v.validated && k >= start && k < wk).length;
+  const i = Math.min(done, PROGRAM.length - 1), row = PROGRAM[i];
+  const load = Math.max(0, row.load - (row.light ? 0 : data.settings.offset || 0));
+  return { wk, start, i, row, load, before: wk < start };
+}
+const lastTest = grip => live().find(e => e.type === 'tractions' && e.kind === 'test' && e.grip === grip && e.load != null);
+function heavyText(friday) {
+  if (friday === 'Aucune') return 'Pas de séance lourde.';
+  if (friday.startsWith('Test')) return friday + ' (remplace la séance lourde).';
+  const one = g => {
+    if (g === 'Supination') return 'Supination : au ressenti, 1 à 3 reps, 2 en réserve, jamais plus lourd qu’en neutre.';
+    const t = lastTest(g);
+    return `${g} : ` + (t ? `+${Math.max(0, t.load - 12)} à +${Math.max(0, t.load - 8)} kg (max testé +${t.load})` : 'à calculer après ton test (max − 8 à 12 kg)');
+  };
+  const list = friday === 'Pronation + neutre' ? ['Pronation', 'Neutre'] : [friday];
+  return 'Lourd, ' + (list.length > 1 ? '2 séries chacune : ' : '3 à 4 séries de 1 à 3 : ') + list.map(one).join(' ; ');
+}
+function renderWeek() {
+  const w = weekInfo(today()), bw = data.settings.bw;
+  const end = parse(w.wk); end.setDate(end.getDate() + 6);
+  const inWeek = live().filter(e => e.date >= w.wk && e.date <= iso(end));
+  const vol = inWeek.filter(e => e.type === 'tractions' && e.kind === 'volume');
+  const good = vol.filter(e => e.load >= w.load).reduce((s, e) => s + e.sets * e.reps, 0);
+  const all = vol.reduce((s, e) => s + e.sets * e.reps, 0);
+  const tonnage = vol.reduce((s, e) => s + e.sets * e.reps * (bw + e.load), 0);
+  const marks = ['15 à 25 %', '35 à 50 %', '35 à 50 %', '70 à 80 %', '100 %', '100 %', '100 %'];
+  const day = (new Date().getDay() + 6) % 7;
+  const pain = inWeek.some(e => e.elbow === 'douleur');
+  const validated = !!(data.weeks[w.wk] && data.weeks[w.wk].validated);
+  const prevDate = parse(w.wk); prevDate.setDate(prevDate.getDate() - 7);
+  const prev = iso(prevDate);
+  const askPrev = prev >= w.start && !data.weeks[prev];
+  $('week').innerHTML = `
+    ${askPrev ? `<div class="card">La semaine du ${esc(fr(prev))} était-elle réussie ?<div class="row"><button data-week="${prev}" data-ok="1">Validée</button><button class="ghost" data-week="${prev}" data-ok="0">À répéter</button></div></div>` : ''}
+    <div class="card">
+      <div class="mut">${w.before ? 'Le programme commence le ' + esc(fr(w.start)) + '. Aperçu :' : 'Cette semaine'}</div>
+      <div class="big">${esc(w.row.label)}</div>
+      <div>${w.row.reps} répétitions à +${w.load} kg, prise ${esc(w.row.grip.toLowerCase())}</div>
+      <p><progress max="${w.row.reps}" value="${Math.min(good, w.row.reps)}"></progress>
+      <b>${good} / ${w.row.reps}</b> à la bonne charge${all > good ? ` <span class="mut">(+ ${all - good} plus légères)</span>` : ''}</p>
+      <div class="mut">Repère de ce soir : ${marks[day]} · tonnage fait ${Math.round(tonnage)} kg sur ${w.row.reps * (bw + w.load)} kg</div>
+    </div>
+    <div class="card"><b>Vendredi</b><div>${esc(heavyText(w.row.friday))}</div></div>
+    ${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : arrête la charge lourde et les tractions qui la réveillent. Fais-la voir si elle persiste.</div>' : ''}
+    ${w.before ? '' : `<div class="card"><div class="mut">Validée : au moins 90 % des reps à la bonne charge, avec au moins 1 en réserve, et la séance lourde si elle est prévue.</div>
+      <button data-week="${w.wk}" data-ok="${validated ? 0 : 1}" class="${validated ? 'ghost' : ''}">${validated ? 'Semaine validée · annuler' : 'Valider cette semaine'}</button></div>`}`;
+}
+$('week').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-week]');
+  if (!b) return;
+  data.weeks[b.dataset.week] = { validated: b.dataset.ok === '1', updatedAt: Date.now() };
+  persist(); render(); sync();
+});
+
+/* ---------- saisie ---------- */
+let type = 'tractions', editing = null;
+function setType(t) {
+  type = t;
+  for (const b of $('types').children) b.classList.toggle('on', b.dataset.type === t);
+  $('pull').hidden = t !== 'tractions';
+  $('sport').hidden = t === 'tractions' || t === 'reveil';
+  document.querySelector('.effort').hidden = t === 'course';
+  document.querySelector('.dist').hidden = t !== 'course';
+  $('armlabel').textContent = t === 'reveil' ? 'Avant-bras au réveil (0-10)' : 'Avant-bras à la fin (0-10)';
+  syncKind();
+}
+function syncKind() {
+  const test = $('kind').value === 'test';
+  document.querySelectorAll('.notest').forEach(el => el.hidden = test);
+  $('sets').required = $('reps').required = type === 'tractions' && !test;
+  $('load').required = type === 'tractions';
+  $('arm').required = type === 'reveil';
+}
+function prefill() {
+  if (editing || !$('date').value) return;
+  const w = weekInfo($('date').value), k = $('kind').value;
+  if (k === 'volume') { $('grip').value = w.row.grip; $('load').value = w.load; }
+  else {
+    const g = w.row.friday.replace('Test max ', '').replace(' + neutre', '');
+    const grip = g === 'Aucune' ? w.row.grip : g[0].toUpperCase() + g.slice(1);
+    $('grip').value = grip;
+    const t = lastTest(grip);
+    $('load').value = k === 'lourd' && t ? Math.max(0, t.load - 10) : '';
+  }
+}
+function reset() {
+  editing = null;
+  $('form').reset();
+  $('date').value = today();
+  $('cancel').hidden = true;
+  setType(type); prefill();
+}
+for (const [k, label] of Object.entries(TYPES)) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.type = k; b.textContent = label;
+  b.onclick = () => { setType(k); prefill(); };
+  $('types').append(b);
+}
+$('kind').onchange = () => { syncKind(); prefill(); };
+$('date').onchange = prefill;
+$('cancel').onclick = reset;
+$('form').onsubmit = ev => {
+  ev.preventDefault();
+  const id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const e = { id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(),
+    arm: num('arm'), elbow: $('elbow').value, note: $('note').value.trim() };
+  if (type === 'tractions') {
+    const test = $('kind').value === 'test';
+    Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
+  } else if (type !== 'reveil') {
+    Object.assign(e, { duration: num('duration') });
+    if (type === 'course') e.distance = num('distance'); else e.effort = num('effort');
+  }
+  data.entries[id] = e; persist(); reset(); render(); sync();
+  $('msg').textContent = 'Séance enregistrée.';
+  setTimeout(() => $('msg').textContent = '', 2500);
+};
+
+/* ---------- suivi ---------- */
+function describe(e) {
+  const p = [];
+  if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.sets}×${e.reps} à +${e.load} kg`);
+  if (e.duration != null) p.push(e.duration + ' min');
+  if (e.distance != null) p.push(e.distance + ' km');
+  if (e.effort != null) p.push('intensité ' + e.effort + '/10');
+  if (e.arm != null) p.push('avant-bras ' + e.arm + '/10');
+  if (e.elbow !== 'ok') p.push('coude : ' + (e.elbow === 'gene' ? 'gêne' : 'douleur'));
+  return p.join(' · ');
+}
+function renderLog() {
+  const pts = live().filter(e => e.type === 'reveil' && e.arm != null).slice(0, 56).reverse();
+  if (!pts.length) $('chart').innerHTML = '<p class="mut">Ajoute une entrée « Réveil » pour voir la courbe.</p>';
+  else {
+    const x = i => 28 + (pts.length === 1 ? 145 : i * 290 / (pts.length - 1)), y = v => 110 - v * 10;
+    $('chart').innerHTML = `<svg viewBox="0 0 330 130" role="img" aria-label="Note d’avant-bras au réveil">
+      ${[0, 3, 5, 10].map(v => `<line x1="24" x2="322" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 3 ? 'stroke-dasharray="4 3"' : ''}/><text x="4" y="${y(v) + 4}">${v}</text>`).join('')}
+      <polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${pts.map((p, i) => x(i) + ',' + y(p.arm)).join(' ')}"/>
+      ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.arm)}" r="3" fill="var(--acc)"/>`).join('')}
+      <text x="28" y="126">${esc(fr(pts[0].date))}</text><text x="322" y="126" text-anchor="end">${esc(fr(pts[pts.length - 1].date))}</text></svg>`;
+  }
+  const done = live().filter(e => e.type === 'tractions' && e.kind === 'test').reverse();
+  $('tests').innerHTML = (done.length ? `<table><tr><th>Date</th><th>Prise</th><th>Max</th></tr>${done.map(e => `<tr><td>${esc(fr(e.date))}</td><td>${esc(e.grip)}</td><td>+${esc(e.load)}</td></tr>`).join('')}</table>` : '<p class="mut">Aucun test pour l’instant.</p>')
+    + `<p class="mut">Attendu pour viser +50 (départ supposé +28) :</p><table><tr><th>Période 2027</th><th>Pronation</th><th>Neutre</th><th>Large</th></tr>${EXPECTED.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const list = live();
+  $('history').innerHTML = list.length ? list.slice(0, 100).map(e => `<li><div><b>${esc(TYPES[e.type])}</b> <span class="mut">${esc(fr(e.date))}</span><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
+    <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button></li>`).join('') : '<li class="mut">Rien pour l’instant.</li>';
+}
+$('history').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.del) {
+    if (b.textContent === '✕') { b.textContent = 'Sûr ?'; return; }
+    data.entries[b.dataset.del] = { ...data.entries[b.dataset.del], deleted: true, note: '', updatedAt: Date.now() };
+    persist(); render(); sync();
+  } else {
+    const e = data.entries[b.dataset.edit];
+    reset(); editing = e.id; setType(e.type);
+    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'note']) if (e[f] != null) $(f).value = e[f];
+    syncKind(); $('cancel').hidden = false; show('add');
+  }
+});
+
+/* ---------- réglages ---------- */
+function fillSettings() {
+  if (document.activeElement && $('tab-set').contains(document.activeElement)) return;
+  const c = cfg() || {};
+  $('owner').value = c.owner || ''; $('repo').value = c.repo || ''; $('token').value = c.token || '';
+  $('start').value = data.settings.start; $('bw').value = data.settings.bw; $('offset').value = data.settings.offset;
+}
+$('connect').onclick = () => {
+  localStorage.setItem(CFG, JSON.stringify({ owner: $('owner').value.trim(), repo: $('repo').value.trim(), token: $('token').value.trim() }));
+  document.activeElement.blur(); sync();
+};
+for (const id of ['start', 'bw', 'offset']) $(id).onchange = () => {
+  if ($(id).value === '') return;
+  data.settings = { ...data.settings, [id]: id === 'start' ? $(id).value : Number($(id).value), updatedAt: Date.now() };
+  persist(); render(); prefill(); sync();
+};
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  a.download = `suivi-${today()}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('import').onchange = async ev => {
+  try {
+    const j = JSON.parse(await ev.target.files[0].text());
+    if (!j.entries) throw new Error();
+    data = merge(data, j); persist(); render(); fillSettings(); status('fichier importé'); sync();
+  } catch (e) { status('fichier illisible'); }
+  ev.target.value = '';
+};
+
+/* ---------- navigation ---------- */
+function show(tab) {
+  for (const s of ['add', 'week', 'log', 'set']) $('tab-' + s).hidden = s !== tab;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  render(); scrollTo(0, 0);
+}
+function render() { renderWeek(); renderLog(); }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
+addEventListener('online', sync);
+addEventListener('offline', () => status('hors ligne'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });
+reset(); render(); fillSettings(); sync();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
