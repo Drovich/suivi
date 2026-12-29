@@ -50,7 +50,7 @@ async function sync() {
   const headers = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
   try {
     for (let attempt = 0; ; attempt++) {
-      const got = await fetch(url, { headers, cache: 'no-store' });
+      const got = await fetch(url + '?t=' + Date.now(), { headers });
       let remote = null, sha;
       if (got.ok) { const j = await got.json(); sha = j.sha; remote = JSON.parse(fromB64(j.content)); }
       else if (got.status !== 404) throw new Error(got.status === 401 ? 'jeton refusé' : 'erreur ' + got.status);
@@ -66,7 +66,10 @@ async function sync() {
     render(); fillSettings();
   } catch (e) {
     status('non synchronisé : ' + (e instanceof TypeError ? 'réseau' : e.message));
-    detail('Détail : ' + String(e.message).split(c.token).join('***') + (/^(github_pat_|ghp_)/.test(c.token) ? '' : ' · Le jeton ne commence pas par github_pat_.'));
+    let info = 'Détail : ' + String(e.message).split(c.token).join('***') + (/^(github_pat_|ghp_)/.test(c.token) ? '' : ' · Le jeton ne commence pas par github_pat_.');
+    // Requête sans jeton : distingue un GitHub bloqué d'un problème lié à la requête avec jeton.
+    if (e instanceof TypeError) info += await fetch('https://api.github.com/zen?t=' + Date.now()).then(() => ' · GitHub est joignable sans jeton.', () => ' · GitHub est injoignable depuis ce navigateur.');
+    detail(info);
   } finally {
     syncing = false;
     if (again) { again = false; sync(); }
