@@ -32,7 +32,10 @@ const live = () => Object.values(data.entries).filter(e => !e.deleted)
   .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 
 /* ---------- synchronisation GitHub ---------- */
-const cfg = () => { try { return JSON.parse(localStorage.getItem(CFG)); } catch (e) { return null; } };
+// Un jeton ne contient que lettres, chiffres et « _ » : on retire tout caractère collé par erreur.
+const clean = c => c && ({ owner: String(c.owner || '').replace(/[^A-Za-z0-9-]/g, ''), repo: String(c.repo || '').replace(/[^A-Za-z0-9._-]/g, ''), token: String(c.token || '').replace(/[^A-Za-z0-9_]/g, '') });
+const cfg = () => { try { return clean(JSON.parse(localStorage.getItem(CFG))); } catch (e) { return null; } };
+const detail = t => { $('detail').textContent = t; };
 const toB64 = s => { let bin = ''; for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b); return btoa(bin); };
 const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
 let syncing = false, again = false;
@@ -58,10 +61,12 @@ async function sync() {
       if ((put.status === 409 || put.status === 422) && attempt < 3) continue;
       throw new Error(put.status === 404 ? 'dépôt introuvable ou jeton sans accès' : put.status === 403 ? 'jeton sans droit d’écriture' : 'erreur ' + put.status);
     }
+    detail('');
     status('synchronisé ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
     render(); fillSettings();
   } catch (e) {
     status('non synchronisé : ' + (e instanceof TypeError ? 'réseau' : e.message));
+    detail('Détail : ' + String(e.message).split(c.token).join('***') + (/^(github_pat_|ghp_)/.test(c.token) ? '' : ' · Le jeton ne commence pas par github_pat_.'));
   } finally {
     syncing = false;
     if (again) { again = false; sync(); }
