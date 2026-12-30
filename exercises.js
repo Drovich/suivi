@@ -17,3 +17,37 @@ const TEMPLATES = {
     'Abrahangs': [['Abrahangs (10 s)', 20, 1]],
   },
 };
+
+// Fiches : [le geste, conseils, lien vidéo facultatif].
+const ISO = 'Monte en force en 2 s, tiens 3 s, relâche sans à-coup. 4 contractions = 1 série, 2 min de repos.';
+const LENT = '3 s à l’aller, 3 s au retour, 2 à 3 répétitions en réserve, 2 à 3 min de repos.';
+const ANTA = '2 séries de 12 à 15, 3 répétitions en réserve, sans chercher le pump.';
+const VIDEO = 'https://youtu.be/Q5VnihZmPSM';
+const ELASTIQUE = 'Élastique de 5 à 10 kg, 2 s à l’aller, 2 s au retour, effort 3 ou 4 sur 10, sans brûlure. Une douleur à l’intérieur du coude arrête l’exercice.';
+const DESCRIPTIONS = {
+  'Iso pronation': ['Sangle autour de la main, fixée bas. Avant-bras à l’horizontale, coude calé : tu pousses comme pour tourner la paume vers le bas contre le point fixe.', ISO + ' Jamais à froid. Une douleur à l’intérieur du coude arrête l’exercice.'],
+  'Iso cupping': ['Sangle dans la paume, coude calé : poignet fléchi, tu enroules la main vers toi contre la résistance.', ISO + ' Garde l’épaule basse.'],
+  'Iso back pressure': ['Coude calé à l’angle de la table : tu tires la main vers ton épaule contre le point fixe.', ISO + ' Le mouvement vient du dos et du biceps, le corps suit la main.'],
+  'Iso side pressure': ['Coude calé : poussée latérale vers le côté du pin, contre un point fixe.', 'Charge modérée, autour de 70 %, jamais à fond, une fois par semaine au plus. Garde la main devant l’épaule, sans ouvrir le bras : c’est la position à risque pour l’humérus.'],
+  'Pronation lente': ['Même position qu’en isométrie, à la poulie ou à la sangle, avec du mouvement : tu tournes la paume vers le bas puis tu reviens en contrôlant.', LENT],
+  'Cupping lent': ['Flexion du poignet chargée, à la poulie ou avec un haltère : tu enroules la main puis tu la laisses redescendre lentement.', LENT],
+  'Back pressure lent': ['À la poulie, coude calé : tu ramènes la main vers l’épaule puis tu reviens lentement.', LENT],
+  'Supination / hook': ['Coude calé, paume tournée vers toi, poignet fléchi : tu tires en gardant la position de hook contre la poulie ou la sangle.', LENT + ' Le biceps travaille beaucoup : monte la charge doucement.'],
+  'Hammer curl': ['Debout ou assis, haltère pouce vers le haut, coude près du corps : tu plies le bras sans balancer.', '2 séries de 8 à 10, une semaine sur deux en complément.'],
+  'Extension du poignet': ['Avant-bras posé sur la cuisse, paume vers le bas, haltère léger ou élastique : tu relèves la main puis tu la redescends.', ANTA + ' Descente en 3 s.'],
+  'Ouverture des doigts': ['Un élastique autour des doigts, tu les écartes contre la résistance.', ANTA],
+  'Rotation externe épaule': ['Coude collé au corps et plié à 90°, à la poulie ou à l’élastique : tu écartes la main vers l’extérieur. Variante couché sur le côté avec un petit haltère.', ANTA],
+  'Triceps poulie': ['Face à la poulie haute, coudes près du corps : tu tends les bras vers le bas puis tu remontes en contrôlant.', ANTA],
+  'Face pull': ['Poulie ou élastique à hauteur du visage : tu tires vers le front en écartant les mains, coudes hauts.', ANTA + ' Sans cambrer.'],
+  'Pompes': ['Mains un peu plus larges que les épaules, corps gainé de la tête aux talons, poitrine près du sol puis bras tendus.', 'Si les poignets gênent, fais-les sur les poings ou sur des poignées.'],
+  'Élévations en Y': ['Allongé sur le ventre ou buste penché, bras en Y, pouces vers le haut : tu les lèves en serrant le bas des omoplates.', ANTA + ' Très peu de charge, voire aucune.'],
+  'Élastique rising': ['Élastique sous le pied ou fixé bas, pouce vers le haut : tu relèves la main vers le pouce (inclinaison du poignet) sans bouger l’avant-bras.', ELASTIQUE, VIDEO],
+  'Élastique pronation haute': ['Élastique autour de la main, position haute (main près du niveau du visage) : tu tournes la paume vers le bas.', ELASTIQUE, VIDEO],
+  'Élastique pronation moyenne': ['Élastique autour de la main, coude à 90° : tu tournes la paume vers le bas.', ELASTIQUE, VIDEO],
+  'Élastique pronation basse': ['Élastique autour de la main, bras presque tendu vers le bas : tu tournes la paume vers le bas.', ELASTIQUE, VIDEO],
+  'Abrahangs (10 s)': ['Sur un bord de 18 à 22 mm, pieds au sol si besoin, une petite tension dans les doigts pendant 10 s, puis 20 s de repos. 20 fois.', 'Jamais de pump. Au moins 6 h avant ou après un autre effort d’avant-bras. Pas le mercredi, le samedi ni le dimanche.'],
+  'Suspensions doigts': ['Sur la poutre, prise semi-ouverte, épaules engagées, bras presque tendus : suspension de quelques secondes, avec assistance au besoin.', 'Échauffe bien les doigts avant. Arrête à la moindre douleur dans un doigt. À introduire seul, avec 2 semaines de suivi avant d’ajouter autre chose.'],
+  'Blocage un bras': ['Tiens la barre à un bras, assisté par une poulie ou un élastique, à un angle de coude donné.', 'Commence assisté : 3 à 5 s à 3 angles. Épaule basse et engagée. Descends en contrôlant.'],
+  'Traction un bras assistée': ['Une main sur la barre, l’autre plus bas sur une sangle ou avec un élastique pour aider : tu tires surtout avec le bras du haut.', 'Peu de répétitions, assistance suffisante pour rester propre. Arrête si le coude ou l’épaule tire.'],
+  'Front lever': ['Suspendu à la barre bras tendus, corps à l’horizontale face au plafond. Progression : genoux groupés, groupés avancé, une jambe, puis complet.', 'Tiens 5 à 10 s sur la variante où le dos reste plat. Gaine et serre les fessiers.'],
+};

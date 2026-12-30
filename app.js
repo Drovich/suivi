@@ -10,13 +10,18 @@ const today = () => iso(new Date());
 const fr = s => parse(s).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 const num = id => $(id).value === '' ? null : Number($(id).value);
 
-const empty = () => ({ version: 1, entries: {}, weeks: {}, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
+const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
 // Fusion : pour chaque élément, la modification la plus récente gagne.
 function merge(a, b) {
   const out = empty();
   for (const part of ['entries', 'weeks']) {
     for (const src of [a, b]) for (const [k, v] of Object.entries((src && src[part]) || {})) {
       if (!out[part][k] || v.updatedAt > out[part][k].updatedAt) out[part][k] = v;
+    }
+  }
+  for (const part of ['exercises', 'templates']) {
+    for (const src of [a, b]) for (const [k, v] of Object.entries((src && src.lib && src.lib[part]) || {})) {
+      if (!out.lib[part][k] || v.updatedAt > out.lib[part][k].updatedAt) out.lib[part][k] = v;
     }
   }
   for (const src of [a, b]) if (src && src.settings && src.settings.updatedAt >= out.settings.updatedAt) out.settings = src.settings;
@@ -162,6 +167,123 @@ $('week').addEventListener('click', ev => {
   persist(); render(); sync();
 });
 
+/* ---------- bibliothèque : exercices et séances types ---------- */
+const CATS = { bras: 'Bras de fer', renfo: 'Renfo' };
+const libKey = (cat, name) => cat + '|' + name;
+// Fiche ou séance enregistrée par l'utilisateur (« reset » = revenue à l'original).
+const saved = (part, cat, name) => { const v = data.lib[part][libKey(cat, name)]; return v && !v.reset && !v.deleted ? v : null; };
+function names(part, builtin, cat) {
+  const mine = Object.values(data.lib[part]).filter(v => v.cat === cat && !v.deleted && !v.reset && !builtin.includes(v.name)).map(v => v.name);
+  return [...builtin, ...mine.sort((a, b) => a.localeCompare(b, 'fr'))];
+}
+const builtinNames = (part, cat) => part === 'templates' ? Object.keys(TEMPLATES[cat]) : EXERCISES[cat];
+const exNames = cat => names('exercises', EXERCISES[cat], cat);
+const tplNames = cat => names('templates', Object.keys(TEMPLATES[cat]), cat);
+function exInfo(cat, name) {
+  const [desc = '', tips = '', video = ''] = DESCRIPTIONS[name] || [];
+  return saved('exercises', cat, name) || { desc, tips, video };
+}
+function tplLines(cat, name) {
+  const own = saved('templates', cat, name);
+  return own ? own.ex : (TEMPLATES[cat][name] || []).map(([n, sets, reps]) => ({ name: n, sets, reps, load: null }));
+}
+const isLink = u => /^https:\/\/\S+$/.test(u || '');
+function infoHtml(cat, name) {
+  const x = exInfo(cat, name);
+  return (x.desc ? `<p><b>Le geste</b><br>${esc(x.desc)}</p>` : '') + (x.tips ? `<p><b>Conseils</b><br>${esc(x.tips)}</p>` : '')
+    + (isLink(x.video) ? `<p><a href="${esc(x.video)}" target="_blank" rel="noopener noreferrer">Voir la vidéo ↗</a></p>` : '')
+    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>';
+}
+const dose = l => l.name + (l.sets != null ? ` ${l.sets}×${l.reps ?? '?'}` : '') + (l.load != null ? ` à ${l.load} kg` : '');
+
+let libCat = 'bras', draft = null;
+const libOpen = new Set();
+function renderLib() {
+  $('libcats').hidden = !!draft;
+  $('libcats').innerHTML = Object.entries(CATS).map(([k, l]) => `<button type="button" data-cat="${k}" class="${k === libCat ? 'on' : ''}">${l}</button>`).join('');
+  if (draft) return void ($('lib').innerHTML = draftForm());
+  const fold = (kind, part, name, body) => {
+    const k = `${kind}|${libCat}|${name}`, builtin = builtinNames(part, libCat).includes(name);
+    const tag = !builtin ? 'perso' : saved(part, libCat, name) ? 'modifié' : '';
+    return `<details data-k="${esc(k)}" ${libOpen.has(k) ? 'open' : ''}><summary><b>${esc(name)}</b>${tag ? ` <span class="mut">${tag}</span>` : ''}</summary>
+      <div class="info">${body}<button type="button" class="ghost" data-edit="${kind}" data-name="${esc(name)}">Modifier</button></div></details>`;
+  };
+  $('lib').innerHTML = `<h2>Séances types</h2><div class="card">${tplNames(libCat).map(n => fold('tpl', 'templates', n, `<ul>${tplLines(libCat, n).map(l => `<li>${esc(dose(l))}</li>`).join('')}</ul>`)).join('')}</div>
+    <button type="button" class="ghost wide" data-new="tpl">＋ Nouvelle séance type</button>
+    <h2>Exercices</h2><div class="card">${exNames(libCat).map(n => fold('exo', 'exercises', n, infoHtml(libCat, n))).join('')}</div>
+    <button type="button" class="ghost wide" data-new="exo">＋ Nouvel exercice</button>`;
+}
+function draftForm() {
+  const d = draft, part = d.t === 'tpl' ? 'templates' : 'exercises';
+  const builtin = d.key != null && builtinNames(part, d.cat).includes(d.key);
+  const lock = builtin || (d.t === 'exo' && d.key != null);
+  const opts = current => [...new Set([...exNames(d.cat), current].filter(Boolean))].map(n => `<option ${n === current ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const body = d.t === 'exo'
+    ? `<label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
+      <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
+      <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
+    : d.ex.map((l, i) => `<div class="ex"><label class="full">Exercice <select data-i="${i}" data-f="name">${opts(l.name)}</select></label>${numberFields(l, i)}</div>`).join('')
+      + `<label>Ajouter un exercice <select data-addline><option value="">Choisir…</option>${exNames(d.cat).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
+      <p class="hint">Kg est le lest par défaut. Une case vide reprend ta dernière valeur pour cet exercice.</p>`;
+  return `<h2>${esc(d.key ?? (d.t === 'tpl' ? 'Nouvelle séance type' : 'Nouvel exercice'))} · ${CATS[d.cat]}</h2>
+    <label>Nom <input data-d="name" maxlength="60" value="${esc(d.name)}" ${lock ? 'readonly' : ''}></label>${body}
+    <p class="warn" id="draftmsg" role="status"></p>
+    <button type="button" class="wide" data-act="save">Enregistrer</button>
+    <button type="button" class="ghost wide" data-act="cancel">Annuler</button>
+    ${builtin && saved(part, d.cat, d.key) ? '<button type="button" class="ghost wide" data-act="reset">Revenir à l’original</button>' : ''}
+    ${d.key != null && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
+}
+function closeDraft(added) {
+  const back = draft.back && draft.cat === type;
+  draft = null;
+  if (back) { if (added) { moves.push(newMove(added)); drawMoves(); } return show('add'); }
+  renderLib(); scrollTo(0, 0);
+}
+function saveDraft() {
+  const d = draft, part = d.t === 'tpl' ? 'templates' : 'exercises', name = d.name.trim(), now = Date.now();
+  const fail = t => { $('draftmsg').textContent = t; };
+  if (!name) return fail('Donne un nom.');
+  if (names(part, builtinNames(part, d.cat), d.cat).some(n => n !== d.key && n.toLowerCase() === name.toLowerCase())) return fail('Ce nom existe déjà.');
+  if (d.t === 'tpl' && !d.ex.length) return fail('Ajoute au moins un exercice.');
+  if (d.t === 'exo' && d.video.trim() && !isLink(d.video.trim())) return fail('Le lien doit commencer par https://');
+  if (d.key != null && d.key !== name) data.lib[part][libKey(d.cat, d.key)] = { cat: d.cat, name: d.key, deleted: true, updatedAt: now };
+  data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
+    ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
+    : { cat: d.cat, name, desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
+  persist(); closeDraft(d.t === 'exo' ? name : null); sync();
+}
+$('libcats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { libCat = b.dataset.cat; renderLib(); } };
+$('lib').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? libOpen.add(k) : libOpen.delete(k); }, true);
+$('lib').addEventListener('input', ev => {
+  const { d, f, i } = ev.target.dataset, v = ev.target.value;
+  if (d) draft[d] = v;
+  if (f) draft.ex[i][f] = f === 'name' ? v : v === '' ? null : Number(v);
+});
+$('lib').addEventListener('change', ev => {
+  if (ev.target.dataset.addline === undefined || !ev.target.value) return;
+  draft.ex.push({ name: ev.target.value, sets: null, reps: null, load: null }); renderLib();
+});
+$('lib').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const { edit, name, act, rm } = b.dataset;
+  if (edit || b.dataset.new) {
+    const t = edit || b.dataset.new, key = edit ? name : null;
+    draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }
+      : { t, cat: libCat, key, name: key || '', video: '', desc: '', tips: '', ...(key ? exInfo(libCat, key) : {}) };
+    draft.name = key || '';
+    renderLib(); scrollTo(0, 0);
+  } else if (rm !== undefined) { draft.ex.splice(Number(rm), 1); renderLib(); }
+  else if (act === 'save') saveDraft();
+  else if (act === 'cancel') closeDraft(null);
+  else if (act === 'delete' || act === 'reset') {
+    if (act === 'delete' && b.textContent === 'Supprimer') { b.textContent = 'Sûr ? Appuie encore'; return; }
+    const part = draft.t === 'tpl' ? 'templates' : 'exercises';
+    data.lib[part][libKey(draft.cat, draft.key)] = { cat: draft.cat, name: draft.key, [act === 'delete' ? 'deleted' : 'reset']: true, updatedAt: Date.now() };
+    persist(); closeDraft(null); sync();
+  }
+});
+
 /* ---------- saisie ---------- */
 let type = 'tractions', editing = null;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -186,24 +308,40 @@ function setType(t) {
 /* ---------- exercices ---------- */
 let moves = [];
 const lastMove = name => { for (const e of live()) { const m = (e.ex || []).find(x => x.name === name); if (m) return m; } return null; };
-// Reprend les dernières valeurs saisies pour cet exercice, sinon la dose du plan.
-const newMove = (name, sets = null, reps = null) => ({ name, sets, reps, load: null, ...lastMove(name) });
+// La séance type prime ; une case vide reprend la dernière valeur saisie pour cet exercice.
+const newMove = (name, sets = null, reps = null, load = null) => {
+  const last = lastMove(name) || {};
+  return { name, sets: sets ?? last.sets ?? null, reps: reps ?? last.reps ?? null, load: load ?? last.load ?? null };
+};
+const openInfo = new Set();
+function fillPickers(t) {
+  $('addex').innerHTML = '<option value="">Choisir…</option>' + exNames(t).map(n => `<option>${esc(n)}</option>`).join('') + '<option value="__new">＋ Créer un exercice…</option>';
+  $('templates').innerHTML = tplNames(t).map(n => `<button type="button" data-tpl="${esc(n)}">${esc(n)}</button>`).join('');
+}
 function buildMoves(t) {
   if (moves.kind !== t) { moves = []; moves.kind = t; }
-  $('addex').innerHTML = '<option value="">Choisir…</option>' + EXERCISES[t].map(n => `<option>${esc(n)}</option>`).join('');
-  $('templates').innerHTML = Object.keys(TEMPLATES[t]).map(n => `<button type="button" data-tpl="${esc(n)}">${esc(n)}</button>`).join('');
+  fillPickers(t);
   drawMoves();
 }
+const numberFields = (m, i) => [['sets', 'Séries'], ['reps', 'Reps'], ['load', 'Kg']].map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')
+  + `<button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button>`;
 function drawMoves() {
-  $('exlist').innerHTML = moves.map((m, i) => `<div class="ex"><b>${esc(m.name)}</b>
-    ${[['sets', 'Séries'], ['reps', 'Reps'], ['load', 'Kg']].map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')}
-    <button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button></div>`).join('');
+  $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
+    <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>
+    ${numberFields(m, i)}</div>`).join('');
 }
-$('addex').onchange = () => { if ($('addex').value) moves.push(newMove($('addex').value)); $('addex').value = ''; drawMoves(); };
+$('exlist').addEventListener('toggle', ev => { const n = ev.target.dataset.info; if (n) ev.target.open ? openInfo.add(n) : openInfo.delete(n); }, true);
+$('addex').onchange = () => {
+  const name = $('addex').value;
+  $('addex').value = '';
+  if (name === '__new') { libCat = type; draft = { t: 'exo', cat: type, key: null, name: '', desc: '', tips: '', video: '', back: true }; return show('lib'); }
+  if (name) moves.push(newMove(name));
+  drawMoves();
+};
 $('templates').onclick = ev => {
   const b = ev.target.closest('button');
   if (!b) return;
-  for (const [n, s, r] of TEMPLATES[type][b.dataset.tpl]) if (!moves.some(m => m.name === n)) moves.push(newMove(n, s, r));
+  for (const l of tplLines(type, b.dataset.tpl)) if (!moves.some(m => m.name === l.name)) moves.push(newMove(l.name, l.sets, l.reps, l.load));
   drawMoves();
 };
 $('exlist').oninput = ev => { const d = ev.target.dataset; if (d.f) moves[d.i][d.f] = ev.target.value === '' ? null : Number(ev.target.value); };
@@ -390,11 +528,17 @@ $('import').onchange = async ev => {
 
 /* ---------- navigation ---------- */
 function show(tab) {
-  for (const s of ['add', 'week', 'log', 'set']) $('tab-' + s).hidden = s !== tab;
+  for (const s of ['add', 'week', 'log', 'lib', 'set']) $('tab-' + s).hidden = s !== tab;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  render(); scrollTo(0, 0);
+  render();
+  if (tab === 'lib') renderLib();
+  scrollTo(0, 0);
 }
-function render() { renderWeek(); renderLog(); }
+function render() {
+  renderWeek(); renderLog();
+  if (!draft) renderLib(); // ne pas écraser une saisie en cours
+  if (!$('moves').hidden) fillPickers(type);
+}
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
 addEventListener('online', sync);
 addEventListener('offline', () => status('hors ligne'));

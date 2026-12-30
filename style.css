@@ -17,7 +17,7 @@ button.ghost{background:transparent;color:var(--acc)}
 .chips button{padding:8px 12px;background:var(--card);color:var(--fg);border-color:var(--line)}
 .chips button.on{background:var(--acc);color:var(--card);border-color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;border-radius:0;color:var(--mut);padding:16px 4px}
+nav button{flex:1;font-size:14px;background:none;border:0;border-radius:0;color:var(--mut);padding:16px 4px}
 nav button.on{color:var(--acc);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
 .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -38,7 +38,18 @@ details .item{padding-left:12px}
 #tags input{width:auto;margin:0}
 #templates{margin-top:12px}
 .ex{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}
-.ex b{grid-column:1/-1;font-size:14px}
+.ex b{font-size:14px}
+.ex+.ex{border-top:1px solid var(--line);padding-top:10px}
+.ex details,.ex .full{grid-column:1/-1}
+.ex details{border:0;padding:0}
+.how{color:var(--acc);font-size:13px;margin-left:10px}
+summary{padding:4px 0}
+.info p{margin:8px 0;white-space:pre-wrap;font-size:14px}
+.info ul{margin:8px 0;padding-left:18px;font-size:14px}
+.info a{color:var(--acc);display:inline-block;padding:4px 0}
+.info button{padding:6px 12px;font-size:13px}
+.card>details:first-child{border-top:0}
+.wide{width:100%;margin-top:12px}
 .ex label{margin:0}
 svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}
