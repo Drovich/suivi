@@ -50,6 +50,17 @@ summary{padding:4px 0}
 .info button{padding:6px 12px;font-size:13px}
 .card>details:first-child{border-top:0}
 .wide{width:100%;margin-top:12px}
+.scale{margin-top:14px}
+.scale label{display:flex;justify-content:space-between;margin:0}
+.scale output{color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;padding:0;border:0;border-radius:0;background:linear-gradient(90deg,#2e9e5b,#e8c530 45%,#e8812c 70%,#c92f2f) center/100% 12px no-repeat;touch-action:pan-y;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{background:transparent;height:36px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:3px;border-radius:50%;background:#fff;border:3px solid #444;box-shadow:0 1px 4px #0006}
+input[type=range]::-moz-range-track{background:transparent}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #444;box-shadow:0 1px 4px #0006}
+input[type=range].unset::-webkit-slider-thumb{background:var(--card);border:3px dashed var(--mut)}
+input[type=range].unset::-moz-range-thumb{background:var(--card);border:3px dashed var(--mut)}
+.ends{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
 .ex label{margin:0}
 svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}

@@ -9,6 +9,11 @@ const monday = s => { const d = parse(s); d.setDate(d.getDate() - (d.getDay() + 
 const today = () => iso(new Date());
 const fr = s => parse(s).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 const num = id => $(id).value === '' ? null : Number($(id).value);
+// Douleur sur 0-10. Les anciennes saisies du coude et du poignet étaient des mots.
+const level = v => typeof v === 'number' ? v : v === 'gene' ? 3 : v === 'douleur' ? 6 : 0;
+const score = v => String(Math.round(v * 10) / 10).replace('.', ',') + '/10';
+const painText = v => typeof v === 'string' ? (v === 'gene' ? 'gêne' : v === 'douleur' ? 'douleur' : '') : v > 0 ? score(v) : '';
+const flagged = (list, f) => list.some(e => level(e[f]) >= 2);
 
 const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
 // Fusion : pour chaque élément, la modification la plus récente gagne.
@@ -133,7 +138,7 @@ function renderWeek() {
   const tonnage = vol.reduce((s, e) => s + e.sets * e.reps * (bw + e.load), 0);
   const marks = ['15 à 25 %', '35 à 50 %', '35 à 50 %', '70 à 80 %', '100 %', '100 %', '100 %'];
   const day = (new Date().getDay() + 6) % 7;
-  const pain = inWeek.some(e => e.elbow === 'douleur');
+  const pain = inWeek.some(e => level(e.elbow) >= 4);
   const validated = !!(data.weeks[w.wk] && data.weeks[w.wk].validated);
   const prevDate = parse(w.wk); prevDate.setDate(prevDate.getDate() - 7);
   const prev = iso(prevDate);
@@ -158,7 +163,7 @@ $('week').addEventListener('click', ev => {
   const p = ev.target.closest('button[data-push]');
   if (p) {
     const id = newId();
-    data.entries[id] = { id, type: 'pompes', date: today(), createdAt: Date.now(), updatedAt: Date.now(), sets: 1, reps: Number(p.dataset.push), count: Number(p.dataset.push), arm: null, elbow: 'ok', note: '' };
+    data.entries[id] = { id, type: 'pompes', date: today(), createdAt: Date.now(), updatedAt: Date.now(), sets: 1, reps: Number(p.dataset.push), count: Number(p.dataset.push), arm: null, elbow: 0, note: '' };
     persist(); render(); return sync();
   }
   const b = ev.target.closest('button[data-week]');
@@ -302,7 +307,7 @@ function setType(t) {
   showPlan();
   document.querySelector('.effort').hidden = t === 'course';
   document.querySelector('.dist').hidden = t !== 'course';
-  $('armlabel').textContent = t === 'reveil' ? 'Avant-bras au réveil (0-10)' : 'Avant-bras à la fin (0-10)';
+  $('armlabel').textContent = t === 'reveil' ? 'Avant-bras au réveil' : 'Avant-bras à la fin';
   syncKind();
 }
 /* ---------- exercices ---------- */
@@ -352,8 +357,21 @@ function syncKind() {
   document.querySelectorAll('.notest').forEach(el => el.hidden = test);
   $('sets').required = $('reps').required = type === 'tractions' && !test;
   $('load').required = type === 'tractions';
-  $('arm').required = type === 'reveil';
 }
+/* ---------- curseurs de douleur ---------- */
+// Tant que l'avant-bras n'a pas été touché, il reste « non noté » (différent de 0).
+function showScale(id) {
+  const el = $(id), unset = el.dataset.unset === '1';
+  el.classList.toggle('unset', unset);
+  $(id + '-out').textContent = unset ? 'à placer' : score(Number(el.value));
+}
+function setScale(id, v) {
+  $(id).value = v == null ? 0 : level(v);
+  $(id).dataset.unset = id === 'arm' && v == null ? '1' : '';
+  showScale(id);
+}
+const resetScales = () => { setScale('arm', null); setScale('elbow', 0); setScale('wrist', 0); };
+for (const id of ['arm', 'elbow', 'wrist']) for (const ev of ['input', 'click']) $(id).addEventListener(ev, () => { $(id).dataset.unset = ''; $('msg').textContent = ''; showScale(id); });
 function showPlan() {
   if (type === 'pompes' && $('date').value) {
     const t = pushTarget($('date').value), done = pushDays().get($('date').value) || 0;
@@ -388,6 +406,7 @@ function prefill() {
 function reset() {
   editing = null;
   $('form').reset();
+  resetScales();
   moves = [];
   $('date').value = today();
   $('cancel').hidden = true;
@@ -404,10 +423,12 @@ $('date').onchange = $('date').oninput = prefill;
 $('cancel').onclick = reset;
 $('form').onsubmit = ev => {
   ev.preventDefault();
+  const armSet = $('arm').dataset.unset !== '1';
+  if (type === 'reveil' && !armSet) return void ($('msg').textContent = 'Place le curseur de l’avant-bras.');
   const id = editing || newId();
   const e = { id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(),
-    arm: num('arm'), elbow: $('elbow').value, note: $('note').value.trim() };
-  if (hasWrist(type)) e.wrist = $('wrist').value;
+    arm: armSet ? num('arm') : null, elbow: num('elbow'), note: $('note').value.trim() };
+  if (hasWrist(type)) e.wrist = num('wrist');
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
@@ -438,9 +459,9 @@ function describe(e) {
   if (e.before5 != null) p.push(e.before5 + ' blocs avant 5/10');
   if (e.back2 != null) p.push('retour à 2/10 en ' + e.back2 + ' min');
   for (const m of e.ex || []) p.push(m.name + (m.sets != null ? ` ${m.sets}×${m.reps ?? '?'}` : '') + (m.load != null ? ` à ${m.load} kg` : ''));
-  if (e.arm != null) p.push('avant-bras ' + e.arm + '/10');
-  if (e.elbow !== 'ok') p.push('coude : ' + (e.elbow === 'gene' ? 'gêne' : 'douleur'));
-  if (e.wrist && e.wrist !== 'ok') p.push('poignet : ' + (e.wrist === 'gene' ? 'gêne' : 'douleur'));
+  if (e.arm != null) p.push('avant-bras ' + score(e.arm));
+  if (painText(e.elbow)) p.push('coude : ' + painText(e.elbow));
+  if (painText(e.wrist)) p.push('poignet : ' + painText(e.wrist));
   return p.join(' · ');
 }
 function renderLog() {
@@ -477,10 +498,10 @@ function drawHistory() {
     const push = list.reduce((n, e) => n + pushIn(e), 0), goal = pushTarget(date);
     return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${push ? ` · ${push}${goal ? '/' + goal : ''} pompes` : ''}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
-      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${g.some(e => e.elbow !== 'ok') ? ' · <span class="warn">coude signalé</span>' : ''}${g.some(e => e.wrist && e.wrist !== 'ok') ? ' · <span class="warn">poignet signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flagged(g, 'elbow') ? ' · <span class="warn">coude signalé</span>' : ''}${flagged(g, 'wrist') ? ' · <span class="warn">poignet signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
       const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
-      const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = g.some(e => e.elbow !== 'ok');
-      return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${Math.max(...arms)}/10` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+      const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = flagged(g, 'elbow');
+      return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${score(Math.max(...arms))}` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
     }).join('')}</div>`;
   }).join('') || '<p class="mut">Rien pour l’instant.</p>';
 }
@@ -495,7 +516,8 @@ $('history').addEventListener('click', ev => {
   } else {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
-    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'wrist', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
+    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
+    for (const id of ['arm', 'elbow', 'wrist']) setScale(id, e[id] ?? (id === 'arm' ? null : 0));
     if (e.type === 'pompes') { $('psets').value = e.sets || 1; $('preps').value = e.reps || e.count; }
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);

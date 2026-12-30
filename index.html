@@ -49,10 +49,20 @@
     <label class="effort">Intensité (1-10) <input type="number" id="effort" min="1" max="10" inputmode="numeric"></label>
     <label class="dist">Distance (km) <input type="number" id="distance" min="0" step="0.1" inputmode="decimal"></label>
   </div>
-  <div class="row">
-    <label><span id="armlabel">Avant-bras (0-10)</span> <input type="number" id="arm" min="0" max="10" inputmode="numeric"></label>
-    <label>Coude / biceps <select id="elbow"><option value="ok">Rien</option><option value="gene">Gêne</option><option value="douleur">Douleur</option></select></label>
-    <label id="wristbox">Poignet <select id="wrist"><option value="ok">Rien</option><option value="gene">Gêne</option><option value="douleur">Douleur</option></select></label>
+  <div class="scale">
+    <label for="arm"><span id="armlabel">Avant-bras</span> <output id="arm-out" for="arm"></output></label>
+    <input type="range" id="arm" min="0" max="10" step="0.1" value="0">
+    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
+  </div>
+  <div class="scale">
+    <label for="elbow">Coude / biceps <output id="elbow-out" for="elbow"></output></label>
+    <input type="range" id="elbow" min="0" max="10" step="0.1" value="0">
+    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
+  </div>
+  <div class="scale" id="wristbox">
+    <label for="wrist">Poignet <output id="wrist-out" for="wrist"></output></label>
+    <input type="range" id="wrist" min="0" max="10" step="0.1" value="0">
+    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
   </div>
   <label>Ressenti <textarea id="note" rows="3"></textarea></label>
   <button type="submit" id="save">Enregistrer</button>
@@ -74,7 +84,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.9.0</p>
+  <p class="hint">Version 0.10.0</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Programme</h2>
   <label>Début (lundi de la semaine 1) <input type="date" id="start"></label>
