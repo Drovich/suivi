@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY = 'suivi:data', CFG = 'suivi:github', FILE = 'seances.json';
-const TYPES = { tractions: 'Tractions', reveil: 'Réveil', bras: 'Bras de fer', bloc: 'Bloc', renfo: 'Renfo', course: 'Course', autre: 'Autre' };
+const TYPES = { tractions: 'Tractions', pompes: 'Pompes', reveil: 'Réveil', bras: 'Bras de fer', bloc: 'Bloc', renfo: 'Renfo', course: 'Course', autre: 'Autre' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -77,6 +77,23 @@ async function sync() {
   }
 }
 
+/* ---------- défi pompes 2027 : n pompes le n-ième jour de l'année ---------- */
+const pushTarget = date => { const n = Math.round((parse(date) - parse('2027-01-01')) / 864e5) + 1; return n >= 1 && n <= 365 ? n : 0; };
+// Les pompes faites pendant une séance de renfo comptent aussi.
+const pushIn = e => e.type === 'pompes' ? e.count : (e.ex || []).filter(m => m.name === 'Pompes').reduce((s, m) => s + (m.sets || 0) * (m.reps || 0), 0);
+const pushDays = () => live().reduce((m, e) => m.set(e.date, (m.get(e.date) || 0) + pushIn(e)), new Map());
+function pushCard() {
+  const date = today(), target = pushTarget(date);
+  if (!target) return date < '2027-01-01' ? '<div class="card"><b>Pompes</b><div>Le défi commence le 1ᵉʳ janvier 2027 avec 1 pompe.</div></div>' : '';
+  const days = pushDays(), done = days.get(date) || 0, left = Math.max(0, target - done);
+  let ok = 0, total = 0;
+  for (const [d, n] of days) { const t = pushTarget(d); if (t && d <= date) { total += n; if (n >= t) ok++; } }
+  return `<div class="card"><div class="mut">Pompes du jour</div><div class="big">${done} / ${target}</div>
+    <progress max="${target}" value="${Math.min(done, target)}"></progress>
+    <div class="mut">Jours réussis : ${ok} sur ${target} · ${total} pompes depuis le 1ᵉʳ janvier</div>
+    ${left ? `<button data-push="${left}">J’ai fait les ${left} restantes</button>` : '<div>Objectif du jour atteint.</div>'}</div>`;
+}
+
 /* ---------- programme ---------- */
 function weekInfo(date) {
   const wk = monday(date), start = monday(data.settings.start);
@@ -125,12 +142,19 @@ function renderWeek() {
       <b>${good} / ${w.row.reps}</b> à la bonne charge${all > good ? ` <span class="mut">(+ ${all - good} plus légères)</span>` : ''}</p>
       <div class="mut">Repère de ce soir : ${marks[day]} · tonnage fait ${Math.round(tonnage)} kg sur ${w.row.reps * (bw + w.load)} kg</div>
     </div>
+    ${pushCard()}
     <div class="card"><b>Vendredi</b><div>${esc(heavyText(w.row.friday))}</div></div>
     ${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : arrête la charge lourde et les tractions qui la réveillent. Fais-la voir si elle persiste.</div>' : ''}
     ${w.before ? '' : `<div class="card"><div class="mut">Validée : au moins 90 % des reps à la bonne charge, avec au moins 1 en réserve, et la séance lourde si elle est prévue.</div>
       <button data-week="${w.wk}" data-ok="${validated ? 0 : 1}" class="${validated ? 'ghost' : ''}">${validated ? 'Semaine validée · annuler' : 'Valider cette semaine'}</button></div>`}`;
 }
 $('week').addEventListener('click', ev => {
+  const p = ev.target.closest('button[data-push]');
+  if (p) {
+    const id = newId();
+    data.entries[id] = { id, type: 'pompes', date: today(), createdAt: Date.now(), updatedAt: Date.now(), count: Number(p.dataset.push), arm: null, elbow: 'ok', note: '' };
+    persist(); render(); return sync();
+  }
   const b = ev.target.closest('button[data-week]');
   if (!b) return;
   data.weeks[b.dataset.week] = { validated: b.dataset.ok === '1', updatedAt: Date.now() };
@@ -139,11 +163,14 @@ $('week').addEventListener('click', ev => {
 
 /* ---------- saisie ---------- */
 let type = 'tractions', editing = null;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function setType(t) {
   type = t;
   for (const b of $('types').children) b.classList.toggle('on', b.dataset.type === t);
   $('pull').hidden = t !== 'tractions';
-  $('sport').hidden = t === 'tractions' || t === 'reveil';
+  $('push').hidden = t !== 'pompes';
+  $('count').required = t === 'pompes';
+  $('sport').hidden = t === 'tractions' || t === 'reveil' || t === 'pompes';
   $('moves').hidden = t !== 'bras' && t !== 'renfo';
   $('tags').hidden = $('maxlabel').hidden = t !== 'bras';
   $('climb').hidden = t !== 'bloc';
@@ -188,6 +215,10 @@ function syncKind() {
   $('arm').required = type === 'reveil';
 }
 function showPlan() {
+  if (type === 'pompes' && $('date').value) {
+    const t = pushTarget($('date').value), done = pushDays().get($('date').value) || 0;
+    return $('plan').textContent = t ? `Objectif du jour : ${t} pompes · déjà fait : ${done} · reste : ${Math.max(0, t - done)}` : 'Hors du défi 2027.';
+  }
   if (type !== 'tractions' || !$('date').value) return $('plan').textContent = '';
   const w = weekInfo($('date').value);
   $('plan').textContent = `${w.before ? 'Avant le début · aperçu ' : ''}${w.row.label}${w.future ? ' (si tout est validé d’ici là)' : ''} : ${w.row.reps} reps à +${w.load} kg, ${w.row.grip.toLowerCase()} · vendredi : ${w.row.friday.toLowerCase()}`;
@@ -195,6 +226,8 @@ function showPlan() {
 function prefill() {
   showPlan();
   if (editing || !$('date').value) return;
+  if (type === 'pompes') { $('count').value = Math.max(0, pushTarget($('date').value) - (pushDays().get($('date').value) || 0)) || ''; return; }
+  if (type !== 'tractions') return;
   const w = weekInfo($('date').value), k = $('kind').value;
   if (k === 'volume') { $('grip').value = w.row.grip; $('load').value = w.load; }
   else {
@@ -224,12 +257,14 @@ $('date').onchange = $('date').oninput = prefill;
 $('cancel').onclick = reset;
 $('form').onsubmit = ev => {
   ev.preventDefault();
-  const id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const id = editing || newId();
   const e = { id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(),
     arm: num('arm'), elbow: $('elbow').value, note: $('note').value.trim() };
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
+  } else if (type === 'pompes') {
+    e.count = num('count');
   } else if (type !== 'reveil') {
     Object.assign(e, { duration: num('duration') });
     if (type === 'course') e.distance = num('distance'); else e.effort = num('effort');
@@ -246,6 +281,7 @@ $('form').onsubmit = ev => {
 function describe(e) {
   const p = [];
   if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.sets}×${e.reps} à +${e.load} kg`);
+  if (e.type === 'pompes') p.push(e.count + ' pompes');
   if (e.duration != null) p.push(e.duration + ' min');
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
@@ -284,13 +320,15 @@ function drawHistory() {
     // Les séries de volume de même prise et même lest sont réunies sur une ligne.
     const groups = new Map();
     for (const e of [...list].reverse()) {
-      const k = e.type === 'tractions' && e.kind === 'volume' ? `${date}|${e.grip}|${e.load}` : e.id;
+      const k = e.type === 'pompes' ? `${date}|pompes` : e.type === 'tractions' && e.kind === 'volume' ? `${date}|${e.grip}|${e.load}` : e.id;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(e);
     }
     const total = list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + e.sets * e.reps, 0);
-    return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}</h3>${[...groups].map(([k, g]) => {
+    const push = list.reduce((n, e) => n + pushIn(e), 0), goal = pushTarget(date);
+    return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${push ? ` · ${push}${goal ? '/' + goal : ''} pompes` : ''}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
+      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.length} fois${g.some(e => e.elbow !== 'ok') ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
       const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
       const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = g.some(e => e.elbow !== 'ok');
       return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${Math.max(...arms)}/10` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
@@ -308,7 +346,7 @@ $('history').addEventListener('click', ev => {
   } else {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
-    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
+    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'note', 'maxEfforts', 'before5', 'back2', 'count']) if (e[f] != null) $(f).value = e[f];
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
     syncKind(); showPlan(); $('cancel').hidden = false; show('add');
