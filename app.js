@@ -1,7 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY = 'suivi:data', CFG = 'suivi:github', FILE = 'seances.json';
-const TYPES = { tractions: 'Tractions', pompes: 'Pompes', reveil: 'Réveil', bras: 'Bras de fer', bloc: 'Bloc', renfo: 'Renfo', course: 'Course', autre: 'Autre' };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -15,7 +14,7 @@ const score = v => String(Math.round(v * 10) / 10).replace('.', ',') + '/10';
 const painText = v => typeof v === 'string' ? (v === 'gene' ? 'gêne' : v === 'douleur' ? 'douleur' : '') : v > 0 ? score(v) : '';
 const flagged = (list, f) => list.some(e => level(e[f]) >= 2);
 
-const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
+const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
 // Fusion : pour chaque élément, la modification la plus récente gagne.
 function merge(a, b) {
   const out = empty();
@@ -24,10 +23,9 @@ function merge(a, b) {
       if (!out[part][k] || v.updatedAt > out[part][k].updatedAt) out[part][k] = v;
     }
   }
-  for (const part of ['exercises', 'templates']) {
-    for (const src of [a, b]) for (const [k, v] of Object.entries((src && src.lib && src.lib[part]) || {})) {
-      if (!out.lib[part][k] || v.updatedAt > out.lib[part][k].updatedAt) out.lib[part][k] = v;
-    }
+  for (const src of [a, b]) for (const [part, items] of Object.entries((src && src.lib) || {})) {
+    out.lib[part] = out.lib[part] || {};
+    for (const [k, v] of Object.entries(items)) if (!out.lib[part][k] || v.updatedAt > out.lib[part][k].updatedAt) out.lib[part][k] = v;
   }
   for (const src of [a, b]) if (src && src.settings && src.settings.updatedAt >= out.settings.updatedAt) out.settings = src.settings;
   return out;
@@ -91,10 +89,9 @@ async function sync() {
 const pushTarget = date => { const n = Math.round((parse(date) - parse('2027-01-01')) / 864e5) + 1; return n >= 1 && n <= 365 ? n : 0; };
 // Seules les saisies « Pompes » comptent : celles du renfo sont en bonus.
 const pushIn = e => e.type === 'pompes' ? e.count : 0;
-const hasWrist = t => t === 'pompes' || t === 'reveil';
-const hasFingers = t => t === 'renfo' || t === 'bloc';
 const pushDays = () => live().reduce((m, e) => m.set(e.date, (m.get(e.date) || 0) + pushIn(e)), new Map());
 function pushCard() {
+  if (!shown('pompes')) return '';
   const date = today(), target = pushTarget(date);
   if (!target) return date < '2027-01-01' ? '<div class="card"><b>Pompes</b><div>Le défi commence le 1ᵉʳ janvier 2027 avec 1 pompe.</div></div>' : '';
   const days = pushDays(), done = days.get(date) || 0, left = Math.max(0, target - done);
@@ -106,7 +103,116 @@ function pushCard() {
     ${left ? `<button data-push="${left}">J’ai fait les ${left} restantes</button>` : '<div>Objectif du jour atteint.</div>'}</div>`;
 }
 
-/* ---------- programme ---------- */
+/* ---------- activités et douleurs suivies, modifiables dans l'onglet Programme ---------- */
+const ZONES0 = { arm: ['Avant-bras', 'avant-bras'], elbow: ['Coude / biceps', 'coude'], wrist: ['Poignet', 'poignet'], fingers: ['Doigts', 'doigts'] };
+const FIELDS = { duration: 'Durée', effort: 'Intensité', distance: 'Distance', reps: 'Séries × répétitions', exercises: 'Exercices et séances types' };
+// « fixed » : formulaire propre à l'activité, on ne change pas ses champs.
+const TYPE_DEFS = {
+  tractions: { name: 'Tractions', fixed: true, fields: [], zones: ['arm', 'elbow'] },
+  pompes: { name: 'Pompes', fixed: true, fields: [], zones: ['arm', 'elbow', 'wrist'] },
+  reveil: { name: 'Réveil', fixed: true, fields: [], zones: ['arm', 'elbow', 'wrist'] },
+  bras: { name: 'Bras de fer', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow'] },
+  bloc: { name: 'Bloc', fields: ['duration', 'effort'], zones: ['arm', 'elbow', 'fingers'] },
+  renfo: { name: 'Renfo', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow', 'fingers'] },
+  course: { name: 'Course', fields: ['duration', 'distance'], zones: ['arm', 'elbow'] },
+  autre: { name: 'Autre', fields: ['duration', 'effort'], zones: ['arm', 'elbow'] },
+};
+const custom = (part, id) => { const v = data.lib[part][id]; return v && !v.reset ? v : null; };
+const gone = (part, id) => !!(data.lib[part][id] && data.lib[part][id].deleted);
+function typeDef(id) {
+  const d = { name: id, fields: [], zones: [], ...TYPE_DEFS[id], ...custom('types', id) };
+  return { ...d, zones: d.zones.filter(z => !gone('zones', z)) };
+}
+const allIds = (part, builtin) => [...Object.keys(builtin), ...Object.values(data.lib[part])
+  .filter(v => !v.deleted && !v.reset && !builtin[v.id]).sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(v => v.id)];
+const typeIds = () => allIds('types', TYPE_DEFS);
+const zoneIds = () => allIds('zones', ZONES0);
+const zoneKeys = () => [...new Set([...Object.keys(ZONES0), ...Object.keys(data.lib.zones)])]; // y compris supprimées, pour l'historique
+const shown = id => !typeDef(id).hidden && !gone('types', id);
+const typeName = id => typeDef(id).name;
+const zoneName = id => custom('zones', id)?.name ?? ZONES0[id]?.[0] ?? id;
+const zoneShort = id => custom('zones', id)?.name.toLowerCase() ?? ZONES0[id]?.[1] ?? id;
+
+let conf = null;
+const checks = (group, items, on) => `<div class="checks">${items.map(([v, l]) => `<label><input type="checkbox" data-g="${group}" value="${esc(v)}" ${on.includes(v) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>`;
+function renderProg() {
+  $('pullsettings').hidden = !!conf || !shown('tractions');
+  if (conf) return void ($('prog').innerHTML = confForm());
+  const row = (t, id, name, sub) => `<div class="item"><div><b>${esc(name)}</b><br><span class="mut">${esc(sub)}</span></div><button type="button" class="ghost" data-conf="${t}" data-id="${esc(id)}">Modifier</button></div>`;
+  $('prog').innerHTML = `<h2>Activités</h2><div class="card">${typeIds().map(id => row('type', id, typeName(id), (shown(id) ? '' : 'masquée · ') + (typeDef(id).zones.map(zoneShort).join(', ') || 'aucune douleur suivie'))).join('')}</div>
+    <button type="button" class="ghost wide" data-conf="type">＋ Nouvelle activité</button>
+    <h2>Douleurs suivies</h2><div class="card">${zoneIds().map(id => row('zone', id, zoneName(id), typeIds().filter(t => shown(t) && typeDef(t).zones.includes(id)).map(typeName).join(', ') || 'suivie nulle part')).join('')}</div>
+    <button type="button" class="ghost wide" data-conf="zone">＋ Nouvelle douleur à suivre</button>`;
+}
+function confForm() {
+  const c = conf, isType = c.t === 'type', builtin = !!(isType ? TYPE_DEFS : ZONES0)[c.key];
+  const body = isType
+    ? `<div class="checks"><label><input type="checkbox" data-c="show" ${c.show ? 'checked' : ''}> Proposée dans Séance</label></div>
+      ${c.key === 'tractions' || c.key === 'pompes' ? '<p class="hint">La masquer masque aussi son programme.</p>' : ''}
+      ${TYPE_DEFS[c.key]?.fixed ? '' : `<h2>Ce qu’on note</h2>${checks('fields', Object.entries(FIELDS), c.fields)}`}
+      <h2>Douleurs suivies</h2>${checks('zones', zoneIds().map(z => [z, zoneName(z)]), c.zones)}`
+    : `<h2>Dans quelles activités ?</h2>${checks('types', typeIds().map(t => [t, typeName(t)]), c.types)}`;
+  return `<h2>${c.key ? esc(isType ? typeName(c.key) : zoneName(c.key)) : isType ? 'Nouvelle activité' : 'Nouvelle douleur à suivre'}</h2>
+    <label>Nom <input data-c="name" maxlength="40" value="${esc(c.name)}"></label>${body}
+    <p class="warn" id="confmsg" role="status"></p>
+    <button type="button" class="wide" data-act="save">Enregistrer</button>
+    <button type="button" class="ghost wide" data-act="cancel">Annuler</button>
+    ${builtin && custom(isType ? 'types' : 'zones', c.key) ? '<button type="button" class="ghost wide" data-act="reset">Revenir à l’original</button>' : ''}
+    ${c.key && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
+}
+function closeConf(changed) {
+  conf = null;
+  if (changed) { persist(); if (!editing) reset(); render(); sync(); }
+  renderProg(); scrollTo(0, 0);
+}
+function saveConf() {
+  const c = conf, isType = c.t === 'type', name = c.name.trim(), now = Date.now();
+  const fail = t => { $('confmsg').textContent = t; };
+  if (!name) return fail('Donne un nom.');
+  const others = (isType ? typeIds() : zoneIds()).filter(id => id !== c.key);
+  if (others.some(id => (isType ? typeName(id) : zoneName(id)).toLowerCase() === name.toLowerCase())) return fail('Ce nom existe déjà.');
+  const id = c.key || (isType ? 'type_' : 'zone_') + newId();
+  if (isType) {
+    if (!c.show && !others.some(shown)) return fail('Garde au moins une activité.');
+    data.lib.types[id] = { id, name, hidden: !c.show, fields: c.fields, zones: c.zones, updatedAt: now };
+  } else {
+    data.lib.zones[id] = { id, name, updatedAt: now };
+    for (const t of typeIds()) {
+      const d = typeDef(t), want = c.types.includes(t);
+      if (d.zones.includes(id) !== want) data.lib.types[t] = { id: t, name: d.name, hidden: !!d.hidden, fields: d.fields, zones: want ? [...d.zones, id] : d.zones.filter(z => z !== id), updatedAt: now };
+    }
+  }
+  closeConf(true);
+}
+$('prog').addEventListener('input', ev => {
+  const { c, g } = ev.target.dataset, el = ev.target;
+  if (c) conf[c] = el.type === 'checkbox' ? el.checked : el.value;
+  if (g) conf[g] = el.checked ? [...conf[g], el.value] : conf[g].filter(v => v !== el.value);
+});
+$('prog').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const { conf: t, id, act } = b.dataset;
+  if (t === 'type') {
+    const d = id ? typeDef(id) : { name: '', fields: ['duration'], zones: [] };
+    conf = { t, key: id || null, name: d.name, show: !d.hidden, fields: [...d.fields], zones: [...d.zones] };
+    renderProg(); scrollTo(0, 0);
+  } else if (t === 'zone') {
+    conf = { t, key: id || null, name: id ? zoneName(id) : '', types: id ? typeIds().filter(x => typeDef(x).zones.includes(id)) : [] };
+    renderProg(); scrollTo(0, 0);
+  } else if (act === 'save') saveConf();
+  else if (act === 'cancel') closeConf(false);
+  else if (act === 'delete' || act === 'reset') {
+    if (act === 'delete' && b.textContent === 'Supprimer') { b.textContent = 'Sûr ? Appuie encore'; return; }
+    const part = conf.t === 'type' ? 'types' : 'zones', key = conf.key;
+    if (act === 'delete' && part === 'types' && !typeIds().some(x => x !== key && shown(x))) return void ($('confmsg').textContent = 'Garde au moins une activité.');
+    const keep = part === 'types' ? { fields: typeDef(key).fields, zones: typeDef(key).zones, name: typeName(key) } : { name: zoneName(key) };
+    data.lib[part][key] = act === 'delete' ? { id: key, ...keep, deleted: true, updatedAt: Date.now() } : { id: key, name: keep.name, reset: true, updatedAt: Date.now() };
+    closeConf(true);
+  }
+});
+
+/* ---------- programme tractions ---------- */
 function weekInfo(date) {
   const wk = monday(date), start = monday(data.settings.start);
   const cur = monday(today()), base = wk < cur ? wk : cur;
@@ -144,6 +250,13 @@ function renderWeek() {
   const prevDate = parse(w.wk); prevDate.setDate(prevDate.getDate() - 7);
   const prev = iso(prevDate);
   const askPrev = prev >= w.start && !data.weeks[prev];
+  if (!shown('tractions')) {
+    const count = new Map();
+    for (const e of inWeek) count.set(e.type, (count.get(e.type) || 0) + 1);
+    $('week').innerHTML = `<div class="card"><div class="mut">Cette semaine</div>${[...count].map(([t, n]) => `<div><b>${esc(typeName(t))}</b> : ${n} fois</div>`).join('') || '<div>Aucune séance pour l’instant.</div>'}</div>
+      ${pushCard()}${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : allège ce qui la réveille et fais-la voir si elle persiste.</div>' : ''}`;
+    return;
+  }
   $('week').innerHTML = `
     ${askPrev ? `<div class="card">La semaine du ${esc(fr(prev))} était-elle réussie ?<div class="row"><button data-week="${prev}" data-ok="1">Validée</button><button class="ghost" data-week="${prev}" data-ok="0">À répéter</button></div></div>` : ''}
     <div class="card">
@@ -174,7 +287,6 @@ $('week').addEventListener('click', ev => {
 });
 
 /* ---------- bibliothèque : exercices et séances types ---------- */
-const CATS = { bras: 'Bras de fer', renfo: 'Renfo' };
 const libKey = (cat, name) => cat + '|' + name;
 // Fiche ou séance enregistrée par l'utilisateur (« reset » = revenue à l'original).
 const saved = (part, cat, name) => { const v = data.lib[part][libKey(cat, name)]; return v && !v.reset && !v.deleted ? v : null; };
@@ -182,16 +294,17 @@ function names(part, builtin, cat) {
   const mine = Object.values(data.lib[part]).filter(v => v.cat === cat && !v.deleted && !v.reset && !builtin.includes(v.name)).map(v => v.name);
   return [...builtin, ...mine.sort((a, b) => a.localeCompare(b, 'fr'))];
 }
-const builtinNames = (part, cat) => part === 'templates' ? Object.keys(TEMPLATES[cat]) : EXERCISES[cat];
-const exNames = cat => names('exercises', EXERCISES[cat], cat);
-const tplNames = cat => names('templates', Object.keys(TEMPLATES[cat]), cat);
+const builtinNames = (part, cat) => part === 'templates' ? Object.keys(TEMPLATES[cat] || {}) : EXERCISES[cat] || [];
+const exNames = cat => names('exercises', builtinNames('exercises', cat), cat);
+const tplNames = cat => names('templates', builtinNames('templates', cat), cat);
+const exCats = () => typeIds().filter(t => shown(t) && typeDef(t).fields.includes('exercises'));
 function exInfo(cat, name) {
   const [desc = '', tips = '', video = ''] = DESCRIPTIONS[name] || [];
   return saved('exercises', cat, name) || { desc, tips, video };
 }
 function tplLines(cat, name) {
   const own = saved('templates', cat, name);
-  return own ? own.ex : (TEMPLATES[cat][name] || []).map(([n, sets, reps]) => ({ name: n, sets, reps, load: null }));
+  return own ? own.ex : ((TEMPLATES[cat] || {})[name] || []).map(([n, sets, reps]) => ({ name: n, sets, reps, load: null }));
 }
 const isLink = u => /^https:\/\/\S+$/.test(u || '');
 function infoHtml(cat, name) {
@@ -205,9 +318,12 @@ const dose = l => l.name + (l.sets != null ? ` ${l.sets}×${l.reps ?? '?'}` : ''
 let libCat = 'bras', draft = null;
 const libOpen = new Set();
 function renderLib() {
+  const cats = exCats();
+  if (!draft && !cats.includes(libCat)) libCat = cats[0];
   $('libcats').hidden = !!draft;
-  $('libcats').innerHTML = Object.entries(CATS).map(([k, l]) => `<button type="button" data-cat="${k}" class="${k === libCat ? 'on' : ''}">${l}</button>`).join('');
+  $('libcats').innerHTML = cats.map(k => `<button type="button" data-cat="${esc(k)}" class="${k === libCat ? 'on' : ''}">${esc(typeName(k))}</button>`).join('');
   if (draft) return void ($('lib').innerHTML = draftForm());
+  if (!libCat) return void ($('lib').innerHTML = '<p class="mut">Aucune activité n’a de liste d’exercices. Tu peux en activer une dans Programme.</p>');
   const fold = (kind, part, name, body) => {
     const k = `${kind}|${libCat}|${name}`, builtin = builtinNames(part, libCat).includes(name);
     const tag = !builtin ? 'perso' : saved(part, libCat, name) ? 'modifié' : '';
@@ -231,7 +347,7 @@ function draftForm() {
     : d.ex.map((l, i) => `<div class="ex"><label class="full">Exercice <select data-i="${i}" data-f="name">${opts(l.name)}</select></label>${numberFields(l, i)}</div>`).join('')
       + `<label>Ajouter un exercice <select data-addline><option value="">Choisir…</option>${exNames(d.cat).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
       <p class="hint">Kg est le lest par défaut. Une case vide reprend ta dernière valeur pour cet exercice.</p>`;
-  return `<h2>${esc(d.key ?? (d.t === 'tpl' ? 'Nouvelle séance type' : 'Nouvel exercice'))} · ${CATS[d.cat]}</h2>
+  return `<h2>${esc(d.key ?? (d.t === 'tpl' ? 'Nouvelle séance type' : 'Nouvel exercice'))} · ${esc(typeName(d.cat))}</h2>
     <label>Nom <input data-d="name" maxlength="60" value="${esc(d.name)}" ${lock ? 'readonly' : ''}></label>${body}
     <p class="warn" id="draftmsg" role="status"></p>
     <button type="button" class="wide" data-act="save">Enregistrer</button>
@@ -295,22 +411,25 @@ let type = 'tractions', editing = null;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function setType(t) {
   type = t;
+  const fields = typeDef(t).fields, has = k => fields.includes(k);
   for (const b of $('types').children) b.classList.toggle('on', b.dataset.type === t);
   $('pull').hidden = t !== 'tractions';
-  $('push').hidden = t !== 'pompes';
-  $('wristbox').hidden = !hasWrist(t);
-  $('fingersbox').hidden = !hasFingers(t);
+  $('push').hidden = t !== 'pompes' && !has('reps');
   $('psets').required = $('preps').required = t === 'pompes';
-  $('sport').hidden = t === 'tractions' || t === 'reveil' || t === 'pompes';
-  $('moves').hidden = t !== 'bras' && t !== 'renfo';
+  $('sport').hidden = !has('duration') && !has('effort') && !has('distance');
+  document.querySelector('.dur').hidden = !has('duration');
+  document.querySelector('.effort').hidden = !has('effort');
+  document.querySelector('.dist').hidden = !has('distance');
+  $('moves').hidden = !has('exercises');
   $('tags').hidden = $('maxlabel').hidden = t !== 'bras';
   $('climb').hidden = t !== 'bloc';
-  if (!$('moves').hidden) buildMoves(t);
+  drawZones();
+  if (has('exercises')) buildMoves(t);
   showPlan();
-  document.querySelector('.effort').hidden = t === 'course';
-  document.querySelector('.dist').hidden = t !== 'course';
-  $('armlabel').textContent = t === 'reveil' ? 'Avant-bras au réveil' : 'Avant-bras à la fin';
   syncKind();
+}
+function drawTypes() {
+  $('types').innerHTML = typeIds().filter(shown).map(id => `<button type="button" data-type="${esc(id)}" class="${id === type ? 'on' : ''}">${esc(typeName(id))}</button>`).join('');
 }
 /* ---------- exercices ---------- */
 let moves = [];
@@ -372,8 +491,22 @@ function setScale(id, v) {
   $(id).dataset.unset = id === 'arm' && v == null ? '1' : '';
   showScale(id);
 }
-const resetScales = () => { setScale('arm', null); setScale('elbow', 0); setScale('wrist', 0); setScale('fingers', 0); };
-for (const id of ['arm', 'elbow', 'wrist', 'fingers']) for (const ev of ['input', 'click']) $(id).addEventListener(ev, () => { $(id).dataset.unset = ''; $('msg').textContent = ''; showScale(id); });
+const scaleValue = el => el.dataset.unset === '1' ? null : Number(el.value);
+// Les curseurs de l'activité choisie ; les valeurs déjà placées sont gardées d'une activité à l'autre.
+function drawZones(extra = []) {
+  const kept = {};
+  for (const el of $('zones').querySelectorAll('input')) kept[el.id] = scaleValue(el);
+  const list = [...new Set([...typeDef(type).zones, ...extra])];
+  $('zones').innerHTML = list.map(id => `<div class="scale">
+    <label for="${esc(id)}">${esc(zoneName(id) + (id === 'arm' ? (type === 'reveil' ? ' au réveil' : ' à la fin') : ''))} <output id="${esc(id)}-out" for="${esc(id)}"></output></label>
+    <input type="range" id="${esc(id)}" min="0" max="10" step="0.1" value="0">
+    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div></div>`).join('');
+  for (const id of list) setScale(id, id in kept ? kept[id] : id === 'arm' ? null : 0);
+}
+for (const name of ['input', 'click']) $('zones').addEventListener(name, ev => {
+  if (ev.target.type !== 'range') return;
+  ev.target.dataset.unset = ''; $('msg').textContent = ''; showScale(ev.target.id);
+});
 function showPlan() {
   if (type === 'pompes' && $('date').value) {
     const t = pushTarget($('date').value), done = pushDays().get($('date').value) || 0;
@@ -408,40 +541,36 @@ function prefill() {
 function reset() {
   editing = null;
   $('form').reset();
-  resetScales();
+  $('zones').innerHTML = '';
   moves = [];
   $('date').value = today();
   $('cancel').hidden = true;
-  setType(type); prefill();
+  if (!shown(type)) type = typeIds().find(shown);
+  drawTypes(); setType(type); prefill();
 }
-for (const [k, label] of Object.entries(TYPES)) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.dataset.type = k; b.textContent = label;
-  b.onclick = () => { setType(k); prefill(); };
-  $('types').append(b);
-}
+$('types').onclick = ev => { const b = ev.target.closest('button'); if (b) { setType(b.dataset.type); prefill(); } };
 $('kind').onchange = () => { syncKind(); prefill(); };
 $('date').onchange = $('date').oninput = prefill;
 $('cancel').onclick = reset;
 $('form').onsubmit = ev => {
   ev.preventDefault();
-  const armSet = $('arm').dataset.unset !== '1';
-  if (type === 'reveil' && !armSet) return void ($('msg').textContent = 'Place le curseur de l’avant-bras.');
+  if (type === 'reveil' && $('arm') && $('arm').dataset.unset === '1') return void ($('msg').textContent = 'Place le curseur de l’avant-bras.');
   const id = editing || newId();
-  const e = { id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(),
-    arm: armSet ? num('arm') : null, elbow: num('elbow'), note: $('note').value.trim() };
-  if (hasWrist(type)) e.wrist = num('wrist');
-  if (hasFingers(type)) e.fingers = num('fingers');
+  // En modification, on garde ce que le formulaire actuel n'affiche plus.
+  const old = editing && data.entries[id].type === type ? data.entries[id] : {};
+  const e = { ...old, id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
+  for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
   } else if (type === 'pompes') {
     Object.assign(e, { sets: num('psets'), reps: num('preps'), count: num('psets') * num('preps') });
   } else if (type !== 'reveil') {
-    Object.assign(e, { duration: num('duration') });
-    if (type === 'course') e.distance = num('distance'); else e.effort = num('effort');
+    const fields = typeDef(type).fields;
+    for (const f of ['duration', 'effort', 'distance']) if (fields.includes(f)) e[f] = num(f);
+    if (fields.includes('reps')) Object.assign(e, { sets: num('psets'), reps: num('preps') });
+    if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load }));
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
-    if (type === 'bras' || type === 'renfo') e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load }));
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
   }
   data.entries[id] = e; persist(); reset(); render(); sync();
@@ -454,6 +583,7 @@ function describe(e) {
   const p = [];
   if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.sets}×${e.reps} à +${e.load} kg`);
   if (e.type === 'pompes') p.push(e.sets ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
+  else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
   if (e.duration != null) p.push(e.duration + ' min');
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
@@ -462,13 +592,15 @@ function describe(e) {
   if (e.before5 != null) p.push(e.before5 + ' blocs avant 5/10');
   if (e.back2 != null) p.push('retour à 2/10 en ' + e.back2 + ' min');
   for (const m of e.ex || []) p.push(m.name + (m.sets != null ? ` ${m.sets}×${m.reps ?? '?'}` : '') + (m.load != null ? ` à ${m.load} kg` : ''));
-  if (e.arm != null) p.push('avant-bras ' + score(e.arm));
-  if (painText(e.elbow)) p.push('coude : ' + painText(e.elbow));
-  if (painText(e.wrist)) p.push('poignet : ' + painText(e.wrist));
-  if (painText(e.fingers)) p.push('doigts : ' + painText(e.fingers));
+  if (e.arm != null) p.push(zoneShort('arm') + ' ' + score(e.arm));
+  for (const z of zoneKeys()) if (z !== 'arm' && painText(e[z])) p.push(zoneShort(z) + ' : ' + painText(e[z]));
   return p.join(' · ');
 }
+const flags = g => zoneKeys().filter(z => z !== 'arm' && flagged(g, z)).map(z => ` · <span class="warn">${esc(zoneShort(z))} signalé</span>`).join('');
 function renderLog() {
+  $('chartbox').hidden = !shown('reveil');
+  $('testsbox').hidden = !shown('tractions');
+  $('charttitle').textContent = zoneName('arm') + ' au réveil';
   const pts = live().filter(e => e.type === 'reveil' && e.arm != null).slice(0, 56).reverse();
   if (!pts.length) $('chart').innerHTML = '<p class="mut">Ajoute une entrée « Réveil » pour voir la courbe.</p>';
   else {
@@ -485,7 +617,7 @@ function renderLog() {
   drawHistory();
 }
 const open = new Set();
-const item = e => `<div class="item"><div><b>${esc(TYPES[e.type])}</b><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
+const item = e => `<div class="item"><div><b>${esc(typeName(e.type))}</b><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
   <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button></div>`;
 function drawHistory() {
   const days = new Map();
@@ -502,10 +634,10 @@ function drawHistory() {
     const push = list.reduce((n, e) => n + pushIn(e), 0), goal = pushTarget(date);
     return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${push ? ` · ${push}${goal ? '/' + goal : ''} pompes` : ''}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
-      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flagged(g, 'elbow') ? ' · <span class="warn">coude signalé</span>' : ''}${flagged(g, 'wrist') ? ' · <span class="warn">poignet signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flags(g)}</summary>${g.map(item).join('')}</details>`;
       const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
-      const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = flagged(g, 'elbow');
-      return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${score(Math.max(...arms))}` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+      const arms = g.filter(e => e.arm != null).map(e => e.arm);
+      return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${score(Math.max(...arms))}` : ''}${flags(g)}</summary>${g.map(item).join('')}</details>`;
     }).join('')}</div>`;
   }).join('') || '<p class="mut">Rien pour l’instant.</p>';
 }
@@ -521,8 +653,9 @@ $('history').addEventListener('click', ev => {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
     for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
-    for (const id of ['arm', 'elbow', 'wrist', 'fingers']) setScale(id, e[id] ?? (id === 'arm' ? null : 0));
-    if (e.type === 'pompes') { $('psets').value = e.sets || 1; $('preps').value = e.reps || e.count; }
+    drawZones(zoneKeys().filter(z => level(e[z]) > 0));
+    for (const el of $('zones').querySelectorAll('input')) setScale(el.id, e[el.id] ?? (el.id === 'arm' ? null : 0));
+    if (e.type === 'pompes' || typeDef(e.type).fields.includes('reps')) { $('psets').value = e.sets ?? (e.count ? 1 : ''); $('preps').value = e.reps ?? e.count ?? ''; }
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
     syncKind(); showPlan(); $('cancel').hidden = false; show('add');
@@ -531,7 +664,7 @@ $('history').addEventListener('click', ev => {
 
 /* ---------- réglages ---------- */
 function fillSettings() {
-  if (document.activeElement && $('tab-set').contains(document.activeElement)) return;
+  if (document.activeElement && (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) && ($('tab-set').contains(document.activeElement) || $('tab-prog').contains(document.activeElement))) return;
   const c = cfg() || {};
   $('owner').value = c.owner || ''; $('repo').value = c.repo || 'suivi-data'; $('token').value = c.token || '';
   $('start').value = data.settings.start; $('bw').value = data.settings.bw; $('offset').value = data.settings.offset;
@@ -562,18 +695,21 @@ $('import').onchange = async ev => {
 
 /* ---------- navigation ---------- */
 function show(tab) {
-  for (const s of ['add', 'week', 'log', 'lib', 'set']) $('tab-' + s).hidden = s !== tab;
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  for (const s of ['add', 'week', 'log', 'lib', 'prog', 'set']) $('tab-' + s).hidden = s !== tab;
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   render();
   if (tab === 'lib') renderLib();
+  if (tab === 'prog') renderProg();
   scrollTo(0, 0);
 }
 function render() {
   renderWeek(); renderLog();
   if (!draft) renderLib(); // ne pas écraser une saisie en cours
+  if (!conf) renderProg();
+  if (!editing && !shown(type)) reset(); else drawTypes();
   if (!$('moves').hidden) fillPickers(type);
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
 addEventListener('online', sync);
 addEventListener('offline', () => status('hors ligne'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });

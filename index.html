@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>Suivi</h1><span id="sync">local</span></header>
+<header><h1>Suivi</h1><span id="sync">local</span><button type="button" id="gear" data-tab="set" aria-label="Réglages">⚙&#xFE0E;</button></header>
 <main>
 <section id="tab-add">
 <form id="form" autocomplete="off">
@@ -46,30 +46,11 @@
     <label>Retour à 2/10 (min) <input type="number" id="back2" min="0" max="600" inputmode="numeric"></label>
   </div>
   <div id="sport" class="block row">
-    <label>Durée (min) <input type="number" id="duration" min="0" max="600" inputmode="numeric"></label>
+    <label class="dur">Durée (min) <input type="number" id="duration" min="0" max="600" inputmode="numeric"></label>
     <label class="effort">Intensité (1-10) <input type="number" id="effort" min="1" max="10" inputmode="numeric"></label>
     <label class="dist">Distance (km) <input type="number" id="distance" min="0" step="0.1" inputmode="decimal"></label>
   </div>
-  <div class="scale">
-    <label for="arm"><span id="armlabel">Avant-bras</span> <output id="arm-out" for="arm"></output></label>
-    <input type="range" id="arm" min="0" max="10" step="0.1" value="0">
-    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
-  </div>
-  <div class="scale">
-    <label for="elbow">Coude / biceps <output id="elbow-out" for="elbow"></output></label>
-    <input type="range" id="elbow" min="0" max="10" step="0.1" value="0">
-    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
-  </div>
-  <div class="scale" id="wristbox">
-    <label for="wrist">Poignet <output id="wrist-out" for="wrist"></output></label>
-    <input type="range" id="wrist" min="0" max="10" step="0.1" value="0">
-    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
-  </div>
-  <div class="scale" id="fingersbox">
-    <label for="fingers">Doigts <output id="fingers-out" for="fingers"></output></label>
-    <input type="range" id="fingers" min="0" max="10" step="0.1" value="0">
-    <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div>
-  </div>
+  <div id="zones"></div>
   <label>Ressenti <textarea id="note" rows="3"></textarea></label>
   <button type="submit" id="save">Enregistrer</button>
   <button type="button" id="cancel" class="ghost" hidden>Annuler la modification</button>
@@ -78,11 +59,20 @@
 </section>
 <section id="tab-week" hidden><div id="week"></div></section>
 <section id="tab-log" hidden>
-  <h2>Avant-bras au réveil</h2><div id="chart"></div>
-  <h2>Tests max (kg de lest)</h2><div id="tests"></div>
+  <div id="chartbox"><h2 id="charttitle">Avant-bras au réveil</h2><div id="chart"></div></div>
+  <div id="testsbox"><h2>Tests max (kg de lest)</h2><div id="tests"></div></div>
   <h2>Historique</h2><div id="history"></div>
 </section>
 <section id="tab-lib" hidden><div class="chips" id="libcats"></div><div id="lib"></div></section>
+<section id="tab-prog" hidden>
+  <div id="prog"></div>
+  <div id="pullsettings">
+  <h2>Programme tractions</h2>
+  <label>Début (lundi de la semaine 1) <input type="date" id="start"></label>
+  <label>Poids de corps (kg) <input type="number" id="bw" min="40" max="150" step="0.5"></label>
+  <label>Charge retirée du tableau (kg, règle d'ajustement) <input type="number" id="offset" min="0" max="50"></label>
+  </div>
+</section>
 <section id="tab-set" hidden>
   <h2>Synchronisation GitHub</h2>
   <label>Propriétaire (ton pseudo) <input id="owner" autocapitalize="off"></label>
@@ -90,12 +80,8 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.11.1</p>
+  <p class="hint">Version 0.12.0</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
-  <h2>Programme</h2>
-  <label>Début (lundi de la semaine 1) <input type="date" id="start"></label>
-  <label>Poids de corps (kg) <input type="number" id="bw" min="40" max="150" step="0.5"></label>
-  <label>Charge retirée du tableau (kg, règle d'ajustement) <input type="number" id="offset" min="0" max="50"></label>
   <h2>Sauvegarde</h2>
   <button type="button" id="export" class="ghost">Exporter un fichier</button>
   <label>Importer un fichier <input type="file" id="import" accept="application/json"></label>
@@ -106,7 +92,7 @@
   <button data-tab="week">Semaine</button>
   <button data-tab="log">Suivi</button>
   <button data-tab="lib">Exercices</button>
-  <button data-tab="set">Réglages</button>
+  <button data-tab="prog">Programme</button>
 </nav>
 <script src="program.js"></script>
 <script src="exercises.js"></script>
