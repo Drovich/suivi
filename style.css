@@ -2,7 +2,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#121513;--card:#1c201e;--fg:#e8ebe9;--mut:#98a29c;--line:#333a36;--acc:#5cc29c;--warn:#f0a070}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding-bottom:76px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
 h1{font-size:20px;margin:0}h2{font-size:16px;margin:22px 0 8px}
 #sync{font-size:13px;color:var(--mut)}
