@@ -158,7 +158,7 @@ $('week').addEventListener('click', ev => {
   const p = ev.target.closest('button[data-push]');
   if (p) {
     const id = newId();
-    data.entries[id] = { id, type: 'pompes', date: today(), createdAt: Date.now(), updatedAt: Date.now(), count: Number(p.dataset.push), arm: null, elbow: 'ok', note: '' };
+    data.entries[id] = { id, type: 'pompes', date: today(), createdAt: Date.now(), updatedAt: Date.now(), sets: 1, reps: Number(p.dataset.push), count: Number(p.dataset.push), arm: null, elbow: 'ok', note: '' };
     persist(); render(); return sync();
   }
   const b = ev.target.closest('button[data-week]');
@@ -293,7 +293,7 @@ function setType(t) {
   $('pull').hidden = t !== 'tractions';
   $('push').hidden = t !== 'pompes';
   $('wristbox').hidden = !hasWrist(t);
-  $('count').required = t === 'pompes';
+  $('psets').required = $('preps').required = t === 'pompes';
   $('sport').hidden = t === 'tractions' || t === 'reveil' || t === 'pompes';
   $('moves').hidden = t !== 'bras' && t !== 'renfo';
   $('tags').hidden = $('maxlabel').hidden = t !== 'bras';
@@ -366,7 +366,14 @@ function showPlan() {
 function prefill() {
   showPlan();
   if (editing || !$('date').value) return;
-  if (type === 'pompes') { $('count').value = Math.max(0, pushTarget($('date').value) - (pushDays().get($('date').value) || 0)) || ''; return; }
+  if (type === 'pompes') {
+    // Une série, de la taille de la dernière saisie, sans dépasser ce qui reste.
+    const left = Math.max(0, pushTarget($('date').value) - (pushDays().get($('date').value) || 0));
+    const last = live().find(e => e.type === 'pompes' && e.reps);
+    $('psets').value = left ? 1 : '';
+    $('preps').value = left ? Math.min(last ? last.reps : left, left) : '';
+    return;
+  }
   if (type !== 'tractions') return;
   const w = weekInfo($('date').value), k = $('kind').value;
   if (k === 'volume') { $('grip').value = w.row.grip; $('load').value = w.load; }
@@ -405,7 +412,7 @@ $('form').onsubmit = ev => {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
   } else if (type === 'pompes') {
-    e.count = num('count');
+    Object.assign(e, { sets: num('psets'), reps: num('preps'), count: num('psets') * num('preps') });
   } else if (type !== 'reveil') {
     Object.assign(e, { duration: num('duration') });
     if (type === 'course') e.distance = num('distance'); else e.effort = num('effort');
@@ -422,7 +429,7 @@ $('form').onsubmit = ev => {
 function describe(e) {
   const p = [];
   if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.sets}×${e.reps} à +${e.load} kg`);
-  if (e.type === 'pompes') p.push(e.count + ' pompes');
+  if (e.type === 'pompes') p.push(e.sets ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
   if (e.duration != null) p.push(e.duration + ' min');
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
@@ -470,7 +477,7 @@ function drawHistory() {
     const push = list.reduce((n, e) => n + pushIn(e), 0), goal = pushTarget(date);
     return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${push ? ` · ${push}${goal ? '/' + goal : ''} pompes` : ''}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
-      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.length} fois${g.some(e => e.elbow !== 'ok') ? ' · <span class="warn">coude signalé</span>' : ''}${g.some(e => e.wrist && e.wrist !== 'ok') ? ' · <span class="warn">poignet signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${g.some(e => e.elbow !== 'ok') ? ' · <span class="warn">coude signalé</span>' : ''}${g.some(e => e.wrist && e.wrist !== 'ok') ? ' · <span class="warn">poignet signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
       const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
       const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = g.some(e => e.elbow !== 'ok');
       return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${Math.max(...arms)}/10` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
@@ -488,7 +495,8 @@ $('history').addEventListener('click', ev => {
   } else {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
-    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'wrist', 'note', 'maxEfforts', 'before5', 'back2', 'count']) if (e[f] != null) $(f).value = e[f];
+    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'wrist', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
+    if (e.type === 'pompes') { $('psets').value = e.sets || 1; $('preps').value = e.reps || e.count; }
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
     syncKind(); showPlan(); $('cancel').hidden = false; show('add');

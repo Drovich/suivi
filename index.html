@@ -29,8 +29,9 @@
       <label class="notest">Reps/série <input type="number" id="reps" min="1" max="50" inputmode="numeric"></label>
     </div>
   </div>
-  <div id="push" class="block">
-    <label>Nombre de pompes <input type="number" id="count" min="1" max="1000" inputmode="numeric"></label>
+  <div id="push" class="block row">
+    <label>Séries <input type="number" id="psets" min="1" max="100" inputmode="numeric"></label>
+    <label>Reps/série <input type="number" id="preps" min="1" max="1000" inputmode="numeric"></label>
   </div>
   <div id="moves" class="block">
     <div class="chips" id="tags"><label><input type="checkbox" value="Sparring"> Sparring</label><label><input type="checkbox" value="Technique"> Technique</label><label><input type="checkbox" value="Défense"> Défense</label></div>
@@ -73,7 +74,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.8.0</p>
+  <p class="hint">Version 0.9.0</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Programme</h2>
   <label>Début (lundi de la semaine 1) <input type="date" id="start"></label>
