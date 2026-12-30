@@ -92,6 +92,7 @@ const pushTarget = date => { const n = Math.round((parse(date) - parse('2027-01-
 // Seules les saisies « Pompes » comptent : celles du renfo sont en bonus.
 const pushIn = e => e.type === 'pompes' ? e.count : 0;
 const hasWrist = t => t === 'pompes' || t === 'reveil';
+const hasFingers = t => t === 'renfo' || t === 'bloc';
 const pushDays = () => live().reduce((m, e) => m.set(e.date, (m.get(e.date) || 0) + pushIn(e)), new Map());
 function pushCard() {
   const date = today(), target = pushTarget(date);
@@ -298,6 +299,7 @@ function setType(t) {
   $('pull').hidden = t !== 'tractions';
   $('push').hidden = t !== 'pompes';
   $('wristbox').hidden = !hasWrist(t);
+  $('fingersbox').hidden = !hasFingers(t);
   $('psets').required = $('preps').required = t === 'pompes';
   $('sport').hidden = t === 'tractions' || t === 'reveil' || t === 'pompes';
   $('moves').hidden = t !== 'bras' && t !== 'renfo';
@@ -370,8 +372,8 @@ function setScale(id, v) {
   $(id).dataset.unset = id === 'arm' && v == null ? '1' : '';
   showScale(id);
 }
-const resetScales = () => { setScale('arm', null); setScale('elbow', 0); setScale('wrist', 0); };
-for (const id of ['arm', 'elbow', 'wrist']) for (const ev of ['input', 'click']) $(id).addEventListener(ev, () => { $(id).dataset.unset = ''; $('msg').textContent = ''; showScale(id); });
+const resetScales = () => { setScale('arm', null); setScale('elbow', 0); setScale('wrist', 0); setScale('fingers', 0); };
+for (const id of ['arm', 'elbow', 'wrist', 'fingers']) for (const ev of ['input', 'click']) $(id).addEventListener(ev, () => { $(id).dataset.unset = ''; $('msg').textContent = ''; showScale(id); });
 function showPlan() {
   if (type === 'pompes' && $('date').value) {
     const t = pushTarget($('date').value), done = pushDays().get($('date').value) || 0;
@@ -429,6 +431,7 @@ $('form').onsubmit = ev => {
   const e = { id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(),
     arm: armSet ? num('arm') : null, elbow: num('elbow'), note: $('note').value.trim() };
   if (hasWrist(type)) e.wrist = num('wrist');
+  if (hasFingers(type)) e.fingers = num('fingers');
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
@@ -462,6 +465,7 @@ function describe(e) {
   if (e.arm != null) p.push('avant-bras ' + score(e.arm));
   if (painText(e.elbow)) p.push('coude : ' + painText(e.elbow));
   if (painText(e.wrist)) p.push('poignet : ' + painText(e.wrist));
+  if (painText(e.fingers)) p.push('doigts : ' + painText(e.fingers));
   return p.join(' · ');
 }
 function renderLog() {
@@ -517,7 +521,7 @@ $('history').addEventListener('click', ev => {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
     for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
-    for (const id of ['arm', 'elbow', 'wrist']) setScale(id, e[id] ?? (id === 'arm' ? null : 0));
+    for (const id of ['arm', 'elbow', 'wrist', 'fingers']) setScale(id, e[id] ?? (id === 'arm' ? null : 0));
     if (e.type === 'pompes') { $('psets').value = e.sets || 1; $('preps').value = e.reps || e.count; }
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
