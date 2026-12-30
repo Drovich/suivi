@@ -79,8 +79,9 @@ async function sync() {
 
 /* ---------- défi pompes 2027 : n pompes le n-ième jour de l'année ---------- */
 const pushTarget = date => { const n = Math.round((parse(date) - parse('2027-01-01')) / 864e5) + 1; return n >= 1 && n <= 365 ? n : 0; };
-// Les pompes faites pendant une séance de renfo comptent aussi.
-const pushIn = e => e.type === 'pompes' ? e.count : (e.ex || []).filter(m => m.name === 'Pompes').reduce((s, m) => s + (m.sets || 0) * (m.reps || 0), 0);
+// Seules les saisies « Pompes » comptent : celles du renfo sont en bonus.
+const pushIn = e => e.type === 'pompes' ? e.count : 0;
+const hasWrist = t => t === 'pompes' || t === 'reveil';
 const pushDays = () => live().reduce((m, e) => m.set(e.date, (m.get(e.date) || 0) + pushIn(e)), new Map());
 function pushCard() {
   const date = today(), target = pushTarget(date);
@@ -169,6 +170,7 @@ function setType(t) {
   for (const b of $('types').children) b.classList.toggle('on', b.dataset.type === t);
   $('pull').hidden = t !== 'tractions';
   $('push').hidden = t !== 'pompes';
+  $('wristbox').hidden = !hasWrist(t);
   $('count').required = t === 'pompes';
   $('sport').hidden = t === 'tractions' || t === 'reveil' || t === 'pompes';
   $('moves').hidden = t !== 'bras' && t !== 'renfo';
@@ -260,6 +262,7 @@ $('form').onsubmit = ev => {
   const id = editing || newId();
   const e = { id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(),
     arm: num('arm'), elbow: $('elbow').value, note: $('note').value.trim() };
+  if (hasWrist(type)) e.wrist = $('wrist').value;
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
@@ -292,6 +295,7 @@ function describe(e) {
   for (const m of e.ex || []) p.push(m.name + (m.sets != null ? ` ${m.sets}×${m.reps ?? '?'}` : '') + (m.load != null ? ` à ${m.load} kg` : ''));
   if (e.arm != null) p.push('avant-bras ' + e.arm + '/10');
   if (e.elbow !== 'ok') p.push('coude : ' + (e.elbow === 'gene' ? 'gêne' : 'douleur'));
+  if (e.wrist && e.wrist !== 'ok') p.push('poignet : ' + (e.wrist === 'gene' ? 'gêne' : 'douleur'));
   return p.join(' · ');
 }
 function renderLog() {
@@ -328,7 +332,7 @@ function drawHistory() {
     const push = list.reduce((n, e) => n + pushIn(e), 0), goal = pushTarget(date);
     return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${push ? ` · ${push}${goal ? '/' + goal : ''} pompes` : ''}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
-      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.length} fois${g.some(e => e.elbow !== 'ok') ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
+      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.length} fois${g.some(e => e.elbow !== 'ok') ? ' · <span class="warn">coude signalé</span>' : ''}${g.some(e => e.wrist && e.wrist !== 'ok') ? ' · <span class="warn">poignet signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
       const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
       const arms = g.filter(e => e.arm != null).map(e => e.arm), pain = g.some(e => e.elbow !== 'ok');
       return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${Math.max(...arms)}/10` : ''}${pain ? ' · <span class="warn">coude signalé</span>' : ''}</summary>${g.map(item).join('')}</details>`;
@@ -346,7 +350,7 @@ $('history').addEventListener('click', ev => {
   } else {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
-    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'note', 'maxEfforts', 'before5', 'back2', 'count']) if (e[f] != null) $(f).value = e[f];
+    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'arm', 'elbow', 'wrist', 'note', 'maxEfforts', 'before5', 'back2', 'count']) if (e[f] != null) $(f).value = e[f];
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
     syncKind(); showPlan(); $('cancel').hidden = false; show('add');
