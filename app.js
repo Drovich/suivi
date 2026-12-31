@@ -439,7 +439,7 @@ function showPlan() {
 const propose = (id, v) => { if ($(id).value !== '' && !$(id).dataset.auto) return; $(id).value = v; $(id).dataset.auto = v === '' ? '' : '1'; };
 for (const id of ['duration', 'psets', 'preps']) $(id).addEventListener('input', () => { $(id).dataset.auto = ''; });
 function prefill() {
-  showPlan(); drawChrono();
+  showPlan(); drawChrono(); drawSeries();
   if (editing || !$('date').value) return;
   for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
   const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));
@@ -455,6 +455,8 @@ function prefill() {
     propose('psets', reps === '' ? '' : 1);
     propose('preps', reps);
   }
+  const s = serieHere();
+  if (s) { $('psets').value = s.series.length; $('preps').value = s.series[s.series.length - 1].r; $('psets').dataset.auto = $('preps').dataset.auto = ''; }
   if (type !== 'tractions') return;
   const w = weekInfo($('date').value), k = $('kind').value;
   if (k === 'volume') { $('grip').value = w.row.grip; $('load').value = w.load; }
@@ -510,6 +512,48 @@ $('chrono-drop').onclick = () => {
   b.textContent = '✕'; setChrono(null);
 };
 setInterval(() => { const c = chrono(); if (c && !c.end) drawChrono(); }, 1000);
+/* ---------- séries une à une ---------- */
+// Chaque série est enregistrée tout de suite dans une séance du jour, avec son heure : on en tire les repos.
+const SERIE = 'suivi-serie', REPOS_MAX = 60 * 60000; // au-delà, ce n'est plus un repos
+// La séance à séries affichée : celle qu'on modifie, sinon celle en cours pour ce jour et cette activité.
+function serieHere() {
+  const e = data.entries[editing || localStorage.getItem(SERIE)];
+  return e && !e.deleted && e.series && e.type === type && (editing || e.date === $('date').value) ? e : null;
+}
+function tally(series) {
+  const same = series.every(s => s.r === series[0].r);
+  return { series, sets: same ? series.length : null, reps: same ? series[0].r : null, count: series.reduce((n, s) => n + s.r, 0) };
+}
+function drawSeries() {
+  const e = $('push').hidden ? null : serieHere(), list = e ? e.series : [];
+  $('serie').hidden = $('push').hidden || (!!editing && !e);
+  $('setdone').hidden = !!editing;
+  $('setundo').hidden = !!editing || !list.length;
+  $('psets').readOnly = !editing && !!list.length;
+  const last = list[list.length - 1], since = last ? Date.now() - last.t : Infinity;
+  $('setrest').textContent = !editing && since < REPOS_MAX ? 'Repos ' + clock(since) : '';
+  $('setlist').textContent = list.length ? `Séries notées : ${list.map(s => s.r).join(' · ')} = ${tally(list).count}` : '';
+}
+function saveSeries(e, series) {
+  data.entries[e.id] = series.length ? { ...e, ...tally(series), deleted: false, updatedAt: Date.now() } : { ...e, deleted: true, updatedAt: Date.now() };
+  localStorage.setItem(SERIE, e.id);
+  persist(); render(); showPlan(); drawSeries(); sync();
+}
+$('setdone').onclick = () => {
+  const r = num('preps');
+  if (!(r > 0) || !$('date').value) return void ($('msg').textContent = 'Indique le nombre de répétitions de la série.');
+  const e = serieHere() || { id: newId(), type, date: $('date').value, createdAt: Date.now(), note: '' };
+  saveSeries(e, [...(e.series || []), { r, t: Date.now() }]);
+  $('psets').value = data.entries[e.id].series.length; $('psets').dataset.auto = $('preps').dataset.auto = '';
+  $('msg').textContent = ''; dirty = false;
+};
+$('setundo').onclick = () => {
+  const e = serieHere();
+  if (!e) return;
+  saveSeries(e, e.series.slice(0, -1));
+  $('psets').value = e.series.length > 1 ? e.series.length - 1 : ''; dirty = false;
+};
+setInterval(() => { if (!$('serie').hidden && !$('tab-add').hidden) drawSeries(); }, 1000);
 let dirty = false; // saisie commencée et pas encore enregistrée
 function reset() {
   editing = null;
@@ -530,10 +574,10 @@ $('cancel').onclick = reset;
 $('form').onsubmit = ev => {
   ev.preventDefault();
   if (type === 'reveil' && $('arm') && $('arm').dataset.unset === '1') return void ($('msg').textContent = 'Place le curseur de l’avant-bras.');
-  const id = editing || newId();
+  const going = serieHere(), id = editing || (going ? going.id : newId());
   // En modification, on garde ce que le formulaire actuel n'affiche plus.
-  const old = editing && data.entries[id].type === type ? data.entries[id] : {};
-  const e = { ...old, id, type, date: $('date').value, createdAt: editing ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
+  const old = (editing || going) && data.entries[id].type === type ? data.entries[id] : {};
+  const e = { ...old, id, type, date: $('date').value, createdAt: editing || going ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
   for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
@@ -548,6 +592,12 @@ $('form').onsubmit = ev => {
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
   }
+  if (old.series) {
+    // En modification, des totaux retapés remplacent le détail série par série.
+    if (editing && num('psets') * num('preps') !== old.count) delete e.series;
+    else Object.assign(e, tally(old.series));
+  }
+  if (going) localStorage.removeItem(SERIE);
   const c = chronoHere();
   if (c) {
     c.end ||= Date.now();
@@ -567,6 +617,9 @@ function describe(e) {
   if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.sets}×${e.reps} à +${e.load} kg`);
   if (e.type === 'pompes') p.push(e.sets ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
+  else if (e.series) p.push(e.count + ' reps');
+  const gaps = (e.series || []).slice(1).map((s, i) => s.t - e.series[i].t).filter(g => g < REPOS_MAX).sort((a, b) => a - b);
+  if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
@@ -631,7 +684,7 @@ $('history').addEventListener('click', ev => {
     if (e.type === 'pompes' || typeDef(e.type).fields.includes('reps')) { $('psets').value = e.sets ?? (e.count ? 1 : ''); $('preps').value = e.reps ?? e.count ?? ''; }
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
-    syncKind(); showPlan(); drawChrono(); $('cancel').hidden = false; show('add');
+    syncKind(); showPlan(); drawChrono(); drawSeries(); $('cancel').hidden = false; show('add');
   }
 });
 
