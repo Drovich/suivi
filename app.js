@@ -221,7 +221,7 @@ function infoHtml(cat, name) {
   const x = exInfo(cat, name);
   return ((x.desc ? `<p><b>Le geste</b><br>${esc(x.desc)}</p>` : '') + (x.tips ? `<p><b>Conseils</b><br>${esc(x.tips)}</p>` : '')
     + (isLink(x.video) ? `<p><a href="${esc(x.video)}" target="_blank" rel="noopener noreferrer">Voir la vidéo${LONGUES.includes(x.video) ? ' (longue)' : ''} ↗</a></p>` : '')
-    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>') + schemaHtml(name);
+    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>') + musclesText(cat, name) + schemaHtml(name);
 }
 // Les cases d'un exercice : séries, répétitions ou secondes, lest.
 const exCols = (cat, name) => saved('exercises', cat, name)?.cols
@@ -263,6 +263,7 @@ function draftForm() {
       <label>Et aussi <select data-col="count">${[['reps', 'Des répétitions'], ['s', 'Des secondes'], ['', 'Rien']].map(([v, l]) => `<option value="${v}" ${d.cols.count === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Secondes par répétition <input type="number" min="0" step="any" inputmode="decimal" data-d="tempo" value="${esc(d.tempo)}"></label>
       <label>Repos entre séries, en secondes (facultatif) <input type="number" min="0" inputmode="numeric" data-d="rest" value="${esc(d.rest)}"></label>
+      <p><b>${d.cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés'}</b><br><span class="hint">Un appui : principal. Deux : secondaire (compte à moitié).</span></p>${muscleChips(d.muscles)}
       <label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
       <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
@@ -293,7 +294,7 @@ function saveDraft() {
   if (d.key != null && d.key !== name) data.lib[part][libKey(d.cat, d.key)] = { cat: d.cat, name: d.key, deleted: true, updatedAt: now };
   data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
     ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
-    : { cat: d.cat, name, cols: { ...d.cols }, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
+    : { cat: d.cat, name, cols: { ...d.cols }, muscles: d.muscles, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
   persist(); closeDraft(d.t === 'exo' ? name : null); sync();
 }
 $('libcats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { libCat = b.dataset.cat; renderLib(); } };
@@ -318,7 +319,7 @@ $('lib').addEventListener('click', ev => {
     draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }
       : { t, cat: libCat, key, name: key || '', video: '', desc: '', tips: '', ...(key ? exInfo(libCat, key) : {}) };
     draft.name = key || '';
-    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || ''), rest: restOf(libCat, key || '') });
+    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || ''), rest: restOf(libCat, key || ''), muscles: { ...musclesOf(libCat, key || '') } });
     renderLib(); scrollTo(0, 0);
   } else if (rm !== undefined) { draft.ex.splice(Number(rm), 1); renderLib(); }
   else if (act === 'save') saveDraft();
@@ -402,7 +403,7 @@ $('exlist').addEventListener('toggle', ev => { const n = ev.target.dataset.info;
 $('addex').onchange = () => {
   const name = $('addex').value;
   $('addex').value = '';
-  if (name === '__new') { libCat = type; draft = { t: 'exo', cat: type, key: null, name: '', desc: '', tips: '', video: '', cols: { ...exCols(type, '') }, tempo: SEC_REP, back: true }; return show('lib'); }
+  if (name === '__new') { libCat = type; draft = { t: 'exo', cat: type, key: null, name: '', desc: '', tips: '', video: '', cols: { ...exCols(type, '') }, tempo: SEC_REP, muscles: {}, back: true }; return show('lib'); }
   if (name) moves.push(newMove(name));
   drawMoves();
 };
@@ -658,7 +659,7 @@ const flags = g => zoneKeys().filter(z => z !== 'arm' && flagged(g, z)).map(z =>
 function renderLog() {
   $('testsbox').hidden = !shown('tractions');
   renderMeasures();
-  renderCurves();
+  renderCurves(); renderMuscles();
   const done = live().filter(e => e.type === 'tractions' && e.kind === 'test').reverse();
   $('tests').innerHTML = (done.length ? `<table><tr><th>Date</th><th>Prise</th><th>Max</th></tr>${done.map(e => `<tr><td>${esc(fr(e.date))}</td><td>${esc(e.grip)}</td><td>+${esc(e.load)}</td></tr>`).join('')}</table>` : '<p class="mut">Aucun test pour l’instant.</p>')
     + `<p class="mut">Attendu pour viser +50 (départ supposé +28) :</p><table><tr><th>Période 2027</th><th>Pronation</th><th>Neutre</th><th>Large</th></tr>${EXPECTED.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
