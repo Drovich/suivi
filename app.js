@@ -237,16 +237,17 @@ function renderLib() {
   const cats = exCats();
   if (!draft && !cats.includes(libCat)) libCat = cats[0];
   $('libcats').hidden = !!draft;
-  $('libcats').innerHTML = cats.map(k => `<button type="button" data-cat="${esc(k)}" class="${k === libCat ? 'on' : ''}">${esc(typeName(k))}</button>`).join('');
+  $('libcats').innerHTML = cats.map(k => `<button type="button" data-cat="${esc(k)}" class="${k === libCat ? 'on' : ''}">${esc(typeName(k))}</button>`).join('') + '<button type="button" class="add" data-newtype>＋ Activité</button>';
   if (draft) return void ($('lib').innerHTML = draftForm());
-  if (!libCat) return void ($('lib').innerHTML = '<p class="mut">Aucune activité n’a de liste d’exercices. Tu peux en activer une dans Programme.</p>');
+  if (!libCat) return void ($('lib').innerHTML = '<p class="mut">Aucune activité n’a de liste d’exercices. Appuie sur « ＋ Activité » pour en créer une.</p>');
   const fold = (kind, part, name, body) => {
     const k = `${kind}|${libCat}|${name}`, builtin = builtinNames(part, libCat).includes(name);
     const tag = !builtin ? 'perso' : saved(part, libCat, name) ? 'modifié' : '';
     return `<details data-k="${esc(k)}" ${libOpen.has(k) ? 'open' : ''}><summary><b>${esc(name)}</b>${tag ? ` <span class="mut">${tag}</span>` : ''}</summary>
       <div class="info">${body}<button type="button" class="ghost" data-edit="${kind}" data-name="${esc(name)}">Modifier</button></div></details>`;
   };
-  $('lib').innerHTML = `<h2>Séances types</h2><div class="card">${tplNames(libCat).map(n => fold('tpl', 'templates', n, `<ul>${tplLines(libCat, n).map(l => `<li>${esc(dose(l, libCat))}</li>`).join('')}</ul>`)).join('')}</div>
+  $('lib').innerHTML = `<button type="button" class="ghost small" data-edittype>Modifier l’activité ${esc(typeName(libCat))}</button>
+    <h2>Séances types</h2><div class="card">${tplNames(libCat).map(n => fold('tpl', 'templates', n, `<ul>${tplLines(libCat, n).map(l => `<li>${esc(dose(l, libCat))}</li>`).join('')}</ul>`)).join('')}</div>
     <button type="button" class="ghost wide" data-new="tpl">＋ Nouvelle séance type</button>
     <h2>Exercices</h2><div class="card">${exNames(libCat).map(n => fold('exo', 'exercises', n, infoHtml(libCat, n))).join('')}</div>
     <button type="button" class="ghost wide" data-new="exo">＋ Nouvel exercice</button>`;
@@ -299,7 +300,12 @@ function saveDraft() {
   if (d.t === 'exo') saveMax(d.cat, name, d.key, d.max);
   persist(); closeDraft(d.t === 'exo' ? name : null); render(); sync();
 }
-$('libcats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { libCat = b.dataset.cat; renderLib(); } };
+$('libcats').onclick = ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.newtype !== undefined) return editType(null, { lib: true, fields: ['duration', 'effort', 'exercises'] });
+  libCat = b.dataset.cat; renderLib();
+};
 $('lib').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? libOpen.add(k) : libOpen.delete(k); }, true);
 $('lib').addEventListener('input', ev => {
   const { d, f, i, col } = ev.target.dataset, v = ev.target.value;
@@ -316,6 +322,7 @@ $('lib').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;
   const { edit, name, act, rm } = b.dataset;
+  if (b.dataset.edittype !== undefined) return editType(libCat, { lib: true });
   if (edit || b.dataset.new) {
     const t = edit || b.dataset.new, key = edit ? name : null;
     draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }

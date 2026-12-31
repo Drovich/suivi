@@ -141,3 +141,5 @@ table.sets button{padding:6px 8px;font-size:12px}
 .slide input{display:block}
 @media (pointer:coarse){.slide input{pointer-events:none}}
 #duration::placeholder,#effort::placeholder{color:var(--mut);opacity:.8}
+.chips button.add{color:var(--acc);border-color:var(--acc);border-style:dashed}
+#lib>button.small{margin:12px 0 0;padding:6px 10px;font-size:13px}

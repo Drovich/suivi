@@ -145,6 +145,12 @@ function renderProg() {
     <h2>Douleurs suivies</h2><div class="card">${zoneIds().map(id => row('zone', id, zoneName(id), typeIds().filter(t => shown(t) && typeDef(t).zones.includes(id)).map(typeName).join(', ') || 'suivie nulle part')).join('')}</div>
     <button type="button" class="ghost wide" data-conf="zone">＋ Nouvelle douleur à suivre</button>`;
 }
+// La fiche d'une activité. from.lib : on revient à l'onglet Exercices ; from.goal : à l'objectif en cours de saisie.
+function editType(id, from = {}) {
+  const d = id ? typeDef(id) : { name: '', fields: from.fields || ['duration'], zones: [] };
+  conf = { t: 'type', key: id, name: d.name, show: !d.hidden, fields: [...d.fields], zones: [...d.zones], from };
+  show('prog');
+}
 const buttons = (builtinEdited, deletable) => `<p class="warn" id="confmsg" role="status"></p>
     <button type="button" class="wide" data-act="save">Enregistrer</button>
     <button type="button" class="ghost wide" data-act="cancel">Annuler</button>
@@ -157,7 +163,7 @@ function goalForm() {
   const c = conf, select = (key, label, items) => `<label>${label} <select data-c="${key}">${options(items, c[key])}</select></label>`;
   return `<h2>${esc(c.key ? goalDef(c.key).name : 'Nouvel objectif')}</h2>
     ${field('name', 'Nom', c.name, 'maxlength="40"')}
-    ${select('type', 'Activité', typeIds().filter(t => shown(t) || t === c.type).map(t => [t, typeName(t)]))}
+    ${select('type', 'Activité', [...typeIds().filter(t => shown(t) || t === c.type).map(t => [t, typeName(t)]), ['__new', '＋ Nouvelle activité…']])}
     <div class="row">${select('unit', 'On compte', [['min', 'Minutes'], ['reps', 'Répétitions'], ['times', 'Séances']])}${select('period', 'Objectif', [['day', 'Par jour'], ['week', 'Par semaine']])}</div>
     <div class="row">${field('first', 'Au départ', c.first, NUMBER)}${field('step', 'On ajoute', c.step, 'type="number" step="any" inputmode="decimal"')}${select('every', 'Chaque', [['week', 'semaine'], ['day', 'jour']])}</div>
     <div class="row">${field('max', 'Plafond (facultatif)', c.max ?? '', NUMBER)}${c.period === 'day' ? field('perWeek', 'Jours par semaine', c.perWeek, 'type="number" min="1" max="7" inputmode="numeric"') : ''}</div>
@@ -231,8 +237,11 @@ function confForm() {
     ${c.key && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
 }
 function closeConf(changed) {
+  const { from = {}, made } = conf || {};
   conf = null;
   if (changed) { persist(); if (!editing) reset(); render(); sync(); }
+  if (from.goal) conf = { ...from.goal, ...(made ? { type: made } : {}) };
+  if (from.lib) { if (made && exCats().includes(made)) libCat = made; return show('lib'); }
   renderProg(); scrollTo(0, 0);
 }
 function saveGoal() {
@@ -282,6 +291,7 @@ function saveConf() {
   if (isType) {
     if (!c.show && !others.some(shown)) return fail('Garde au moins une activité.');
     data.lib.types[id] = { id, name, hidden: !c.show, fields: c.fields, zones: c.zones, updatedAt: now };
+    c.made = id;
   } else {
     data.lib.zones[id] = { id, name, updatedAt: now };
     for (const t of typeIds()) {
@@ -294,12 +304,13 @@ function saveConf() {
 $('prog').addEventListener('input', ev => {
   const { c, g, item, k } = ev.target.dataset, el = ev.target;
   if (item !== undefined) conf.items[item][k] = el.value;
-  if (c) conf[c] = el.type === 'checkbox' ? el.checked : el.value;
+  if (c && el.value !== '__new') conf[c] = el.type === 'checkbox' ? el.checked : el.value;
   if (g) conf[g] = el.checked ? [...conf[g], el.value] : conf[g].filter(v => v !== el.value);
 });
 // Ces choix changent les champs affichés.
 $('prog').addEventListener('change', ev => {
   const el = ev.target;
+  if (el.value === '__new') return editType(null, { goal: conf });
   if (el.dataset.addline !== undefined && el.value) conf.items.push({ type: el.value, tpl: '', note: '' });
   else if (el.dataset.k === 'type') conf.items[el.dataset.item] = { type: el.value, tpl: '', note: conf.items[el.dataset.item].note };
   else if (el.dataset.c !== 'period') return;
@@ -337,9 +348,7 @@ $('prog').addEventListener('click', ev => {
     conf = { t, day: Number(id), items: planItems(Number(id)).map(x => ({ ...x })) };
     renderProg(); scrollTo(0, 0);
   } else if (t === 'type') {
-    const d = id ? typeDef(id) : { name: '', fields: ['duration'], zones: [] };
-    conf = { t, key: id || null, name: d.name, show: !d.hidden, fields: [...d.fields], zones: [...d.zones] };
-    renderProg(); scrollTo(0, 0);
+    editType(id || null);
   } else if (t === 'zone') {
     conf = { t, key: id || null, name: id ? zoneName(id) : '', types: id ? typeIds().filter(x => typeDef(x).zones.includes(id)) : [] };
     renderProg(); scrollTo(0, 0);
