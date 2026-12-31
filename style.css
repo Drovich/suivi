@@ -79,3 +79,15 @@ button.line.on{color:var(--acc);font-weight:700}
 button.small{padding:2px 8px;font-size:12px;margin-left:8px}
 #curvepick{margin-top:12px}
 #curvepick>div>p{margin:14px 0 0}
+.schema{max-width:360px;margin:8px auto}
+.schema path,.schema circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.schema .body{stroke:var(--fg);stroke-width:5}
+.schema .thumb{stroke-width:13}
+.schema .hot{stroke:#d85a30;stroke-width:5}
+.schema .thin{stroke-width:3}
+.schema .deco{stroke:var(--mut)}
+.schema .lead{stroke:var(--mut);stroke-width:1;stroke-dasharray:4 4}
+.schema .arr{stroke:var(--fg);stroke-width:2}
+.schema text{fill:var(--fg);font-size:13px}
+.info .more{border:0;padding:4px 0}
+.info .more>summary{color:var(--acc);font-size:14px;padding:8px 0}

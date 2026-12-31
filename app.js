@@ -219,9 +219,9 @@ function tplLines(cat, name) {
 const isLink = u => /^https:\/\/\S+$/.test(u || '');
 function infoHtml(cat, name) {
   const x = exInfo(cat, name);
-  return (x.desc ? `<p><b>Le geste</b><br>${esc(x.desc)}</p>` : '') + (x.tips ? `<p><b>Conseils</b><br>${esc(x.tips)}</p>` : '')
+  return ((x.desc ? `<p><b>Le geste</b><br>${esc(x.desc)}</p>` : '') + (x.tips ? `<p><b>Conseils</b><br>${esc(x.tips)}</p>` : '')
     + (isLink(x.video) ? `<p><a href="${esc(x.video)}" target="_blank" rel="noopener noreferrer">Voir la vidéo ↗</a></p>` : '')
-    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>';
+    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>') + schemaHtml(name);
 }
 // Les cases d'un exercice : séries, répétitions ou secondes, lest.
 const exCols = (cat, name) => saved('exercises', cat, name)?.cols

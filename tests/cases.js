@@ -27,5 +27,10 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await tab('lib');await q.click('[data-cat=renfo]');await q.click('[data-new=exo]');assert(await q.isChecked('[data-col=load]'));assert.equal(await q.inputValue('[data-col=count]'),'reps');
  await q.screenshot({path:'exo.png',fullPage:true});await q.click('[data-act=cancel]');
  await tab('add');await q.click('[data-type=etirements]');await q.click('[data-tpl="Écart facial"]');await q.screenshot({path:'stretch2.png',fullPage:true});
+ await q.click('[data-type=etirements]');await q.selectOption('#addex','Dead hang');await q.click('#exlist details[data-info="Dead hang"] summary');assert((await txt('#exlist')).includes('Conseils'));assert(!(await q.locator('#exlist svg.schema').first().isVisible()));await q.locator('#exlist details[data-info="Dead hang"]').screenshot({path:'schema_ferme.png'});await q.click('[data-schema="Dead hang"] summary');assert(await q.locator('#exlist svg.schema').first().isVisible());
+ await q.locator('#exlist details[data-info="Dead hang"]').screenshot({path:'schema_hang.png'});
+ await q.click('[data-type=etirements]');await q.selectOption('#addex','Fente basse');await q.click('#exlist details[data-info="Fente basse"] summary');await q.click('#exlist [data-schema="Fente basse"] summary');await q.locator('#exlist details[data-info="Fente basse"]').screenshot({path:'schema_fente.png'});
+ await q.click('[data-type=bras]');await q.click('[data-tpl="Élastique 4 angles"]').catch(async()=>{await q.click('[data-type=renfo]');await q.click('[data-tpl="Élastique 4 angles"]');});
+ await q.click('#exlist details[data-info="Élastique pronation moyenne"] summary');await q.click('#exlist [data-schema="Élastique pronation moyenne"] summary');await q.locator('#exlist details[data-info="Élastique pronation moyenne"]').screenshot({path:'schema_pron.png'});
  console.log('OK',errors);await br.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});
