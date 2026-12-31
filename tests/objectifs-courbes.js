@@ -28,7 +28,7 @@ let big=false,rawReads=0;
  await q.click('[data-plan="0"]');assert(await q.locator('#tab-add').isVisible());assert((await q.getAttribute('[data-type=renfo]','class')).includes('on'));assert((await txt('#exlist')).includes('Rotation externe'));
  await tab('add');await q.click('[data-type=etirements]');assert.equal(await q.inputValue('#duration'),'5');
  for(const n of ['Écart facial','Head to toes','Pied haut','Épaules'])assert.equal(await q.locator(`[data-tpl="${n}"]`).count(),1,n);assert((await txt('#plan')).includes('Objectif du jour : 5 min'));
- await q.click('[data-type=bloc]');assert.equal(await q.inputValue('#duration'),'');await q.click('[data-type=etirements]');await q.click('[data-tpl="Écart avant-arrière"]');assert((await txt('#exlist')).includes('Sec./reps'));assert.equal(await val('reps',0),'45');await q.screenshot({path:'stretch.png',fullPage:true});
+ await q.click('[data-type=bloc]');assert.equal(await q.inputValue('#duration'),'');await q.click('[data-type=etirements]');await q.click('[data-tpl="Écart avant-arrière"]');const ex=await txt('#exlist');assert(ex.includes('Secondes')&&!ex.includes('Kg'),ex);assert.equal(await q.locator('#exlist [data-f=load]').count(),0);assert.equal(await val('reps',0),'45');await q.screenshot({path:'stretch.png',fullPage:true});
  await q.fill('#duration','2');await q.click('#save');await tab('week');await q.click('text=J’ai fait les 3 min restantes');w=await txt('#week');assert(w.includes('5 / 5 min')&&w.includes('Cette semaine : 1 / 5 jours'),w);
  for(const d of ['05','06','07','08']){await at(`2027-01-${d}T08:00:00`);await q.reload();await tab('week');await q.click('text=J’ai fait les 5 min restantes');}
  assert((await txt('#week')).includes('quota atteint'));

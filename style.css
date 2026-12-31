@@ -41,10 +41,11 @@ details .item{padding-left:12px}
 #tags label{display:flex;gap:6px;align-items:center;margin:0;color:var(--fg);font-size:15px}
 #tags input{width:auto;margin:0}
 #templates{margin-top:12px}
-.ex{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}
+.ex{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:flex-end;margin-top:10px}
+.ex>label{flex:1;min-width:0}
 .ex b{font-size:14px}
 .ex+.ex{border-top:1px solid var(--line);padding-top:10px}
-.ex details,.ex .full{grid-column:1/-1}
+.ex>details,.ex>.full{flex:none;width:100%}
 .ex details{border:0;padding:0}
 .how{color:var(--acc);font-size:13px;margin-left:10px}
 summary{padding:4px 0}

@@ -54,6 +54,8 @@ const DESCRIPTIONS = {
 
 /* ---------- étirements : grand écart et mobilité d'épaule ---------- */
 // Pour ces exercices, la deuxième case est une tenue en secondes (ou des répétitions pour les mouvements).
+// Étirements qui se comptent en répétitions ; les autres se tiennent en secondes.
+const MOUVEMENTS = ['Passage d’épaules', 'Anges au mur', 'Fente latérale', 'Montée de pied sans les mains', 'Rocking pied haut'];
 const TENUE = '2 fois 45 s par côté, respiration lente, sans à-coups. Une tension nette mais jamais de douleur vive.';
 EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur', 'Pince debout', 'Pince assise', 'Montée de pied sans les mains', 'Rocking pied haut', 'Squat profond', 'Pont', 'Dead hang'];
 TEMPLATES.etirements = {
