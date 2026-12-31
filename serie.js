@@ -15,10 +15,11 @@ function current() {
   const e = going();
   return e && type === 'tractions' && (e.kind !== $('kind').value || e.grip !== $('grip').value || e.load !== num('load')) ? null : e;
 }
-const hasMain = () => type === 'pompes' || (type === 'tractions' && $('kind').value !== 'test') || (type !== 'tractions' && typeDef(type).fields.includes('reps'));
+const hasMain = () => type === 'bloc' || type === 'pompes' || (type === 'tractions' && $('kind').value !== 'test') || (type !== 'tractions' && typeDef(type).fields.includes('reps'));
 const held = s => s.h ?? s.r * (s.p ?? SEC_REP);
-// Repos entre deux séries : mesuré si le début est connu, sinon on retire la durée supposée de la série.
-const restsOf = list => (list || []).slice(1).map((s, i) => (s.b ?? s.t - held(s) * 1000) - list[i].t).filter(g => g < REPOS_MAX).map(g => Math.max(0, g));
+const startOf = s => s.b ?? s.t - held(s) * 1000;
+// Repos entre deux séries : corrigé à la main (w), sinon mesuré si le début est connu, sinon estimé.
+const restsOf = list => (list || []).slice(1).map((s, i) => s.w != null ? s.w * 1000 : startOf(s) - list[i].t).filter(g => g < REPOS_MAX).map(g => Math.max(0, g));
 function tally(series) {
   const same = series.every(s => s.r === series[0].r);
   return { series, sets: series.length, reps: same ? series[0].r : null, count: series.reduce((n, s) => n + s.r, 0) };
@@ -26,8 +27,8 @@ function tally(series) {
 // Ce sur quoi porte un bloc de boutons : le bloc principal (pompes, tractions) ou une ligne d'exercice.
 function target(k) {
   if (k === 'main') {
-    return { key: type + '|', list: current()?.series || [], unit: 'reps', reps: num(type === 'tractions' ? 'reps' : 'preps'),
-      sets: type === 'tractions' ? num('sets') : null, p: num('setsec'), q: num('setq'), sides: 1 };
+    return { key: type + '|', list: current()?.series || [], unit: type === 'bloc' ? '' : 'reps', reps: num(type === 'tractions' ? 'reps' : 'preps'),
+      sets: type === 'tractions' ? current()?.n ?? null : null, p: num('setsec'), q: num('setq'), sides: 1 };
   }
   const m = moves[k];
   if (!m) return null;
@@ -40,12 +41,21 @@ const runHtml = k => `<div class="run" data-k="${k}">
   <p class="live" data-live></p><p class="hint" data-sets></p>
   <button type="button" class="ghost small" data-run="undo" hidden>Retirer la dernière série</button></div>`;
 function drawRuns() {
+  drawDetail();
   const main = !editing && hasMain();
   $('serie').hidden = !main;
-  $('psets').readOnly = !editing && !!(current()?.series || []).length;
+  const bloc = type === 'bloc', one = document.querySelector('.run[data-k="main"]');
+  $('setsec').closest('label').hidden = bloc;
+  one.querySelector('[data-run=done]').textContent = bloc ? '✓ Bloc fait' : '✓ Série faite';
+  one.querySelector('[data-run=undo]').textContent = bloc ? 'Retirer le dernier bloc' : 'Retirer la dernière série';
+  const counted = !editing && !!(current()?.series || []).length, field = $(type === 'tractions' ? 'sets' : 'psets');
+  $('psets').readOnly = $('sets').readOnly = false;
+  field.readOnly = counted;
+  // Autre prise ou autre lest : le compte de la séance précédente ne suit pas.
+  if (!counted && !editing && $('sets').dataset.done) { $('sets').value = ''; delete $('sets').dataset.done; }
   if (main) {
     if ($('setsec').value === '') $('setsec').value = current()?.series?.at(-1)?.p ?? tempoOf('renfo', type === 'pompes' ? 'Pompes' : '');
-    if ($('setq').value === '') $('setq').value = current()?.q ?? live().find(e => e.type === type && e.q)?.q ?? saved('exercises', 'renfo', 'Pompes')?.rest ?? '';
+    if ($('setq').value === '') $('setq').value = current()?.q ?? live().find(e => e.type === type && e.q)?.q ?? (type === 'pompes' ? saved('exercises', 'renfo', 'Pompes')?.rest : null) ?? '';
   }
   for (const box of document.querySelectorAll('.run')) {
     const x = box.dataset.k === 'main' && !main ? null : target(box.dataset.k);
@@ -66,7 +76,7 @@ function drawRuns() {
     box.querySelector('[data-run=undo]').hidden = !x.list.length;
     const rests = restsOf(x.list);
     box.querySelector('[data-sets]').textContent = x.list.length
-      ? `Séries : ${x.list.length}${x.sets ? ' / ' + x.sets : ''}${x.unit ? ' · ' + x.list.map(s => s.r + (x.unit === 's' ? ' s' : '')).join(' · ') : ''}${rests.length ? ' · dernier repos ' + clock(rests.at(-1)) : ''}` : '';
+      ? `${box.dataset.k === 'main' && bloc ? 'Blocs' : 'Séries'} : ${x.list.length}${x.sets ? ' / ' + x.sets : ''}${x.unit ? ' · ' + x.list.map(s => s.r + (x.unit === 's' ? ' s' : '')).join(' · ') : ''}${rests.length ? ' · dernier repos ' + clock(rests.at(-1)) : ''}` : '';
   }
 }
 // Écrit la séance du jour avec ce qui est rempli ; les douleurs restent pour « Enregistrer ».
@@ -109,7 +119,8 @@ function tapRun(box, action) {
   }
   if (k === 'main') {
     writeGoing(list);
-    if (type !== 'tractions') $('psets').value = list.length || '';
+    if (type === 'tractions') { $('sets').value = list.length || data.entries[stored(ENCOURS)[type]]?.n || ''; list.length ? $('sets').dataset.done = '1' : delete $('sets').dataset.done; }
+    else $('psets').value = list.length || '';
     for (const id of ['psets', 'preps']) $(id).dataset.auto = '';
   } else {
     x.m.log = list;
@@ -117,6 +128,117 @@ function tapRun(box, action) {
   }
   $('msg').textContent = ''; dirty = false; drawRuns();
 }
+/* ---------- détail d'une séance : chaque série, modifiable ---------- */
+// Séries d'une séance saisie d'un coup : reconstituées d'après les totaux, sans heure. Une séance en cours (open) n'en a pas.
+const virtual = (sets, r, unit, p, sides) => Array.from({ length: Math.min(sets, 100) }, () => unit === 's' ? { r, h: r * sides } : { r, p, h: r * p });
+function listsOf(e) {
+  const repsBased = e.type === 'pompes' || (e.type === 'tractions' && e.kind !== 'test') || (e.type !== 'tractions' && typeDef(e.type).fields.includes('reps'));
+  const main = e.series ?? (!e.open && repsBased && e.sets && e.reps ? virtual(e.sets, e.reps, 'reps', tempoOf('renfo', e.type === 'pompes' ? 'Pompes' : ''), 1) : null);
+  return [{ key: 'main', label: typeName(e.type), unit: e.type === 'bloc' ? 'bloc' : 'reps', sides: 1, list: main },
+    ...(e.ex || []).map((m, i) => {
+      const unit = m.u ?? exCols(e.type, m.name).count, sides = PAR_COTE.includes(m.name) ? 2 : 1;
+      return { key: i, label: m.name, unit, sides, list: m.log ?? (!e.open && unit && m.reps ? virtual(m.sets ?? 1, m.reps, unit, m.p ?? tempoOf(e.type, m.name), sides) : null) };
+    })].filter(x => x.list?.length);
+}
+// Sous tension + repos : les trous de plus d'une heure ne comptent pas, et deux exercices enchaînés ne comptent pas double.
+function sessionTimes(e) {
+  const lists = listsOf(e), all = lists.flatMap(x => x.list).sort((a, b) => a.t - b.t), timed = all.some(s => s.t);
+  const tut = all.reduce((n, s) => n + held(s), 0) * 1000;
+  let rest = all.slice(1).map((s, i) => startOf(s) - all[i].t).filter(g => g < REPOS_MAX).reduce((n, g) => n + Math.max(0, g), 0);
+  for (const { list } of lists) list.forEach((s, i) => {
+    if (s.w == null) return;
+    const g = i ? startOf(s) - list[i - 1].t : 0;
+    rest += s.w * 1000 - (g < REPOS_MAX ? Math.max(0, g) : 0);
+  });
+  rest = Math.max(0, rest);
+  const chrono = !!(e.start && e.end);
+  let total = chrono ? e.end - e.start : tut + rest;
+  // Sans heures de séries, la durée notée donne le repos par différence.
+  if (!timed && e.duration) { total = e.duration * 60000; rest = Math.max(0, total - tut); }
+  return { tut, rest, total, chrono, timed };
+}
+const tenth = v => Math.round(v * 10) / 10;
+function detailHtml(e, where) {
+  const lists = e && !e.deleted ? listsOf(e) : [];
+  if (!lists.length) return '';
+  const t = sessionTimes(e), k = `${where}:${e.id}`, about = t.timed ? '' : '~', bloc = e.type === 'bloc';
+  const input = (x, i, f, v, label) => `<input type="number" min="0" step="any" inputmode="decimal" aria-label="${label}" data-set="${esc(e.id)}" data-l="${x.key}" data-i="${i}" data-f="${f}" value="${v ?? ''}">`;
+  const parts = [(t.timed || e.duration || t.chrono) && `${t.chrono ? 'chrono' : 'durée'} ${clock(t.total)}`,
+    (t.tut > 0 || !bloc) && `${bloc ? 'en bloc' : 'sous tension'} ${about}${clock(t.tut)}`, (t.timed || t.rest > 0) && `repos ${about}${clock(t.rest)}`].filter(Boolean);
+  const head = x => x.unit === 'bloc' ? ['Bloc', 'Durée (s)'] : x.unit === 's' ? ['Série', 'Secondes'] : ['Série', 'Reps', 's/rép.'];
+  const cells = (x, s, i) => x.unit === 'bloc' ? [input(x, i, 'h', s.h || '', 'Durée du bloc')]
+    : [input(x, i, 'r', s.r, 'Répétitions ou secondes'), ...(x.unit === 's' ? [] : [input(x, i, 'p', tenth(s.p ?? SEC_REP), 'Secondes par répétition')])];
+  return `<details class="detail" data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}>
+    <summary>Détail · ${parts.join(' · ')}</summary>
+    ${lists.map(x => `<p><b>${esc(x.label)}</b></p><table class="sets"><tr>${[...head(x), 'Repos avant (s)', ''].map(h => `<th>${h}</th>`).join('')}</tr>
+    ${x.list.map((s, i) => {
+      const g = i ? startOf(s) - x.list[i - 1].t : null, rest = s.w ?? (g != null && g < REPOS_MAX ? Math.round(Math.max(0, g) / 1000) : null);
+      return `<tr><td>${i + 1}${s.b ? ' ⏱' : ''}</td>${cells(x, s, i).map(c => `<td>${c}</td>`).join('')}<td>${i ? input(x, i, 'w', rest, 'Repos avant') : '—'}</td>
+        <td>${x.list.length > 1 ? `<button type="button" class="ghost" data-rmset="${esc(e.id)}" data-l="${x.key}" data-i="${i}" aria-label="Retirer">✕</button>` : ''}</td></tr>`;
+    }).join('')}</table>`).join('')}
+    <p class="hint">⏱ : mesuré avec « Je commence »${t.timed ? '' : ', sinon estimé d’après les totaux'}. Une correction est enregistrée aussitôt.</p></details>`;
+}
+// Le détail de la séance affichée dans l'onglet Séance.
+let shownDetail = '';
+function drawDetail() {
+  const html = detailHtml(editing ? data.entries[editing] : current(), 'f');
+  if (html === shownDetail || $('detail').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  $('detail').innerHTML = shownDetail = html;
+}
+function editSet(id, key, i, field, value) {
+  const e = structuredClone(data.entries[id]), main = key === 'main', x = listsOf(e).find(l => String(l.key) === String(key));
+  const list = x && structuredClone(x.list), s = list?.[i];
+  if (!s) return;
+  if (field === 'del') list.splice(i, 1);
+  else if (field === 'w') { if (value == null) delete s.w; else s.w = value; }
+  else if (field === 'h') s.h = value > 0 ? value : 0;
+  else if (!(value > 0)) return refreshDetails();
+  else if (field === 'p') { s.p = value; s.h = tenth(s.r * value); }
+  else {
+    s.r = value;
+    if (x.unit === 's') s.h = value * x.sides;
+    else if (s.b) s.p = tenth(s.h / value);
+    else s.h = tenth(value * (s.p ?? SEC_REP));
+  }
+  if (main) Object.assign(e, tally(list)); else Object.assign(e.ex[key], { log: list, sets: list.length });
+  e.updatedAt = Date.now();
+  data.entries[id] = e; persist();
+  // Le formulaire ouvert sur cette séance reprend les nouvelles séries.
+  if (editing === id || current()?.id === id) {
+    for (const m of moves) { const y = (e.ex || []).find(z => z.name === m.name); if (y) { m.log = y.log; if (editing) m.sets = y.sets; } }
+    if (main) {
+      const tr = e.type === 'tractions';
+      $(tr ? 'sets' : 'psets').value = list.length;
+      if (editing) { $(tr ? 'reps' : 'preps').value = e.reps ?? list.at(-1).r; filled = totals(); }
+    }
+    if (editing) drawMoves();
+  }
+  dirty = false;
+  render(); showPlan(); sync(); refreshDetails();
+}
+// Redessine sans faire perdre la case dans laquelle on est.
+function refreshDetails() {
+  const at = document.activeElement, d = at?.dataset?.set ? at.dataset : null;
+  const again = d && `${at.closest('#history') ? '#history' : '#detail'} input[data-set="${d.set}"][data-l="${d.l}"][data-i="${d.i}"][data-f="${d.f}"]`;
+  if (d) at.blur();
+  shownDetail = ''; drawDetail(); drawHistory(); drawRuns();
+  if (again) document.querySelector(again)?.focus();
+}
+document.addEventListener('change', ev => {
+  const d = ev.target.dataset;
+  if (!d?.set) return;
+  const value = ev.target.value === '' ? null : Number(ev.target.value);
+  setTimeout(() => editSet(d.set, d.l === 'main' ? 'main' : Number(d.l), Number(d.i), d.f, value)); // après le passage à la case suivante
+});
+document.addEventListener('click', ev => {
+  const b = ev.target.closest?.('[data-rmset]');
+  if (!b) return;
+  if (b.textContent === '✕') { b.textContent = 'Sûr ?'; return; }
+  editSet(b.dataset.rmset, b.dataset.l === 'main' ? 'main' : Number(b.dataset.l), Number(b.dataset.i), 'del');
+});
+// Entrée dans une case du détail ne doit pas enregistrer toute la séance.
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset?.set) { ev.preventDefault(); ev.target.blur(); } });
+document.addEventListener('toggle', ev => { if (ev.target.classList?.contains('detail')) ev.target.open ? open.add(ev.target.dataset.k) : open.delete(ev.target.dataset.k); }, true);
 $('form').addEventListener('click', ev => { const b = ev.target.closest('[data-run]'); if (b) tapRun(b.closest('.run'), b.dataset.run); });
 $('form').addEventListener('input', () => drawRuns());
 setInterval(() => { if (!$('tab-add').hidden) drawRuns(); }, 500);

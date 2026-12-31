@@ -540,6 +540,7 @@ let dirty = false; // saisie commencée et pas encore enregistrée
 function reset(keepBlank) {
   editing = null;
   dirty = false;
+  delete $('sets').dataset.done;
   $('form').reset();
   for (const id of ['duration', 'psets', 'preps']) $(id).dataset.auto = '';
   $('zones').innerHTML = '';
@@ -563,6 +564,7 @@ function collect(id, before, full, series) {
   const old = before && before.type === type ? before : {};
   const e = { ...old, id, type, date: $('date').value, createdAt: old.createdAt ?? Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
   delete e.deleted;
+  if (full) delete e.open; else e.open = true;
   if (full) for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
@@ -574,9 +576,10 @@ function collect(id, before, full, series) {
     for (const f of ['duration', 'effort', 'distance']) if (fields.includes(f) && (full || !$(f).dataset.auto)) e[f] = num(f);
     if (fields.includes('reps')) Object.assign(e, { sets: num('psets'), reps: num('preps') });
     if (fields.includes('exercises')) e.ex = moves.map(m => {
-      const u = exCols(type, m.name).count, done = m.log?.length;
+      // En modification, un nombre de séries retapé remplace le détail.
+      const u = exCols(type, m.name).count, log = editing && m.log && m.sets !== m.log.length ? undefined : m.log, done = log?.length;
       // n : le nombre de séries prévu, gardé tant que la séance est en cours.
-      return { name: m.name, sets: done || m.sets, n: done && !full ? m.sets : undefined, reps: m.reps, load: m.load, u, p: u === 'reps' ? m.p ?? tempoOf(type, m.name) : null, q: m.q ?? undefined, log: done ? m.log : undefined };
+      return { name: m.name, sets: done || m.sets, n: done && !full ? m.sets : undefined, reps: m.reps, load: m.load, u, p: u === 'reps' ? m.p ?? tempoOf(type, m.name) : null, q: m.q ?? undefined, log: done ? log : undefined };
     });
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
@@ -586,7 +589,7 @@ function collect(id, before, full, series) {
   if (hasMain()) {
     e.q = num('setq') ?? undefined;
     if (series?.length && !(editing && totals() !== filled)) {
-      if (!full) e.n = type === 'tractions' ? num('sets') : undefined;
+      if (!full) e.n = type === 'tractions' ? old.n ?? (old.series ? undefined : num('sets') ?? undefined) : undefined;
       else delete e.n;
       Object.assign(e, tally(series));
     } else { delete e.series; delete e.n; if (type === 'tractions') delete e.count; }
@@ -600,7 +603,7 @@ function fill(e) {
   for (const el of $('zones').querySelectorAll('input')) setScale(el.id, e[el.id] ?? (el.id === 'arm' ? null : 0));
   const last = e.series?.at(-1);
   if (e.type === 'pompes' || typeDef(e.type).fields.includes('reps')) { $('psets').value = e.sets ?? (e.count ? 1 : ''); $('preps').value = e.reps ?? last?.r ?? e.count ?? ''; $('psets').dataset.auto = $('preps').dataset.auto = ''; }
-  if (e.type === 'tractions' && e.series) { $('sets').value = e.n ?? e.sets; $('reps').value = e.reps ?? last.r; }
+  if (e.type === 'tractions' && e.series) { $('sets').value = e.sets; $('reps').value = e.reps ?? last.r; if (!editing) $('sets').dataset.done = '1'; }
   moves = (e.ex || []).map(m => ({ ...m, sets: m.n ?? m.sets })); moves.kind = e.type; drawMoves();
   for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
   syncKind(); filled = totals();
@@ -632,11 +635,13 @@ function describe(e) {
   if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.reps ? `${e.sets}×${e.reps}` : `${e.count} reps en ${e.sets} séries`} à +${e.load} kg`);
   if (e.type === 'pompes') p.push(e.sets && e.reps ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
+  else if (e.type === 'bloc' && e.series) p.push(e.series.length + ' blocs');
   else if (e.type !== 'tractions' && e.series) p.push(e.count + ' reps');
   const gaps = restsOf(e.series).concat(...(e.ex || []).map(m => restsOf(m.log))).sort((a, b) => a - b);
   if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
-  const held = tension(e.ex, e.type);
+  const ex = (e.ex || []).filter(m => !e.open || m.log);
+  const held = tension(ex, e.type);
   if (held) p.push(`${e.type === 'etirements' ? 'effectif' : 'sous tension'} ~${span(held)}`);
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
@@ -644,7 +649,7 @@ function describe(e) {
   if (e.maxEfforts != null) p.push(e.maxEfforts + ' efforts max');
   if (e.before5 != null) p.push(e.before5 + ' blocs avant 5/10');
   if (e.back2 != null) p.push('retour à 2/10 en ' + e.back2 + ' min');
-  for (const m of e.ex || []) p.push(dose(m, e.type));
+  for (const m of ex) p.push(dose(m, e.type));
   if (e.arm != null) p.push(zoneShort('arm') + ' ' + score(e.arm));
   for (const z of zoneKeys()) if (z !== 'arm' && painText(e[z])) p.push(zoneShort(z) + ' : ' + painText(e[z]));
   return p.join(' · ');
@@ -661,8 +666,10 @@ function renderLog() {
 }
 const open = new Set();
 const item = e => `<div class="item"><div><b>${esc(typeName(e.type))}</b><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
-  <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button></div>`;
+  <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button>${detailHtml(e, 'h')}</div>`;
 function drawHistory() {
+  // Une case du détail en cours de saisie n'est pas remplacée par une synchronisation.
+  if (document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#history')) return;
   const days = new Map();
   for (const e of live()) { if (!days.has(e.date)) days.set(e.date, []); days.get(e.date).push(e); }
   $('history').innerHTML = [...days].slice(0, 90).map(([date, list]) => {
@@ -686,7 +693,7 @@ function drawHistory() {
 $('history').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? open.add(k) : open.delete(k); }, true);
 $('history').addEventListener('click', ev => {
   const b = ev.target.closest('button');
-  if (!b) return;
+  if (!b || !(b.dataset.del || b.dataset.edit)) return;
   if (b.dataset.del) {
     if (b.textContent === '✕') { b.textContent = 'Sûr ?'; return; }
     data.entries[b.dataset.del] = { ...data.entries[b.dataset.del], deleted: true, note: '', updatedAt: Date.now() };

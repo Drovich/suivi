@@ -110,3 +110,14 @@ button.small{padding:2px 8px;font-size:12px;margin-left:8px}
 .schema .pale{fill:var(--mut)}
 .main3d canvas{display:block;width:100%;max-width:330px;height:auto;margin:6px auto;touch-action:pan-y;cursor:grab}
 .main3d button{padding:5px 12px;font-size:13px;margin-left:6px}
+.item{flex-wrap:wrap}
+.detail{width:100%;margin-top:8px}
+.detail>summary{color:var(--acc);font-size:14px;padding:6px 0;font-variant-numeric:tabular-nums}
+.detail p{margin:10px 0 4px}
+table.sets{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+table.sets th{font-weight:400;color:var(--mut);text-align:left;padding:2px}
+table.sets td{padding:2px}
+table.sets td:first-child,table.sets th:first-child{width:44px}
+table.sets td:last-child,table.sets th:last-child{width:52px}
+table.sets input{margin:0;padding:7px 6px}
+table.sets button{padding:6px 8px;font-size:12px}
