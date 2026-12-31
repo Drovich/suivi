@@ -26,7 +26,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await tab('add');await q.click('[data-type=bras]');await q.click('[data-tpl="Dimanche A"]');
  assert.equal(await val('load',0),'7.5');assert.equal(await val('sets',0),'4');assert.equal(await q.locator('#exlist .ex').count(),4);assert((await txt('#exlist')).includes('Hammer curl'));assert(!(await txt('#exlist')).includes('Iso cupping'));
  // fiche dépliable
- const d=q.locator('#exlist details').first();assert.equal(await d.locator('.info').isVisible(),false);await d.locator('summary').click();assert((await d.textContent()).includes('paume vers le bas'));
+ const d=q.locator('#exlist details').first();assert.equal(await d.locator('.info').isVisible(),false);await d.locator('summary').first().click();assert((await d.textContent()).includes('paume vers le bas'));
  await q.screenshot({path:'how.png'});
  // créer un exercice depuis la séance, puis retour
  await q.fill('#note','en cours');await q.selectOption('#addex','__new');assert(await q.locator('#tab-lib').isVisible());

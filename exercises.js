@@ -57,11 +57,11 @@ const DESCRIPTIONS = {
 // Étirements qui se comptent en répétitions ; les autres se tiennent en secondes.
 const MOUVEMENTS = ['Passage d’épaules', 'Anges au mur', 'Fente latérale', 'Montée de pied sans les mains', 'Rocking pied haut'];
 const TENUE = '2 fois 45 s par côté, respiration lente, sans à-coups. Une tension nette mais jamais de douleur vive.';
-EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur', 'Pince debout', 'Pince assise', 'Montée de pied sans les mains', 'Rocking pied haut', 'Squat profond', 'Pont', 'Dead hang'];
+EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur', 'Head to toe', 'Pince debout', 'Pince assise', 'Montée de pied sans les mains', 'Rocking pied haut', 'Squat profond', 'Pont', 'Dead hang'];
 TEMPLATES.etirements = {
   'Écart avant-arrière': [['Fente basse', 2, 45], ['Demi grand écart', 2, 45], ['Écart avant-arrière soutenu', 2, 30]],
   'Écart facial': [['Fente latérale', 2, 8], ['Grenouille', 2, 45], ['Écart assis', 2, 45]],
-  'Head to toes': [['Demi grand écart', 1, 45], ['Pince debout', 2, 45], ['Pince assise', 2, 45]],
+  'Head to toes': [['Demi grand écart', 1, 45], ['Head to toe', 2, 45], ['Pince debout', 1, 45]],
   'Pied haut': [['Fente latérale', 1, 8], ['Grenouille', 1, 45], ['Montée de pied sans les mains', 2, 5], ['Rocking pied haut', 3, 3]],
   'Épaules': [['Passage d’épaules', 2, 10], ['Ouverture au mur', 2, 45], ['Anges au mur', 2, 10]],
 };
@@ -72,6 +72,7 @@ Object.assign(DESCRIPTIONS, {
   'Écart assis': ['Assis jambes tendues et ouvertes, genoux et orteils vers le plafond. Bascule le bassin vers l’avant, dos long, et avance les mains devant toi.', TENUE + ' Assieds-toi sur un coussin si le dos s’arrondit.'],
   'Écart avant-arrière soutenu': ['Les mains sur deux chaises ou des blocs, glisse le pied avant vers l’avant et le genou arrière vers l’arrière, bassin de face. Descends seulement tant que tu contrôles et que tu peux remonter seul.', '2 fois 30 s par côté, après les deux étirements précédents. Jamais à froid, sans rebond.'],
   'Fente latérale': ['Debout jambes très écartées, plie un genou et descends vers ce côté, l’autre jambe tendue. Passe d’un côté à l’autre lentement : c’est l’échauffement actif de l’écart facial.', '2 fois 8 passages lents. Tiens un support au début, talon de la jambe pliée au sol.'],
+  'Head to toe': ['Debout, un pied devant posé sur le talon, orteils relevés, jambe avant tendue. Bascule depuis les hanches, attrape le pied et rapproche le front des orteils.', '2 fois 45 s par côté. Au début, plie un peu le genou et garde le dos long : c’est la poitrine qui avance, pas la tête qu’on tire. Arrête si une douleur file dans la jambe.'],
   'Pince debout': ['Debout, bascule depuis les hanches et laisse le buste descendre, genoux un peu fléchis au début. Tends les jambes peu à peu en gardant le ventre près des cuisses.', '2 fois 45 s, nuque relâchée. Remonte lentement.'],
   'Pince assise': ['Assis jambes tendues et serrées, avance le ventre vers les cuisses, puis la poitrine : la tête vient en dernier. Attrape tibias ou pieds, ou passe une sangle.', '2 fois 45 s. Allonge le dos au lieu de tirer la tête. Arrête si le bas du dos fait mal ou si une douleur file dans la jambe.'],
   'Montée de pied sans les mains': ['Mains posées sur un mur, monte un pied le plus haut possible, genou devant puis ouvert sur le côté, sans l’aider avec les mains. Tiens 3 s et redescends lentement.', '2 fois 5 par jambe, gainé, sans enrouler le bas du dos.'],
@@ -83,3 +84,44 @@ Object.assign(DESCRIPTIONS, {
   'Ouverture au mur': ['Avant-bras contre un mur ou un cadre de porte, coude à hauteur d’épaule : tourne le buste à l’opposé pour ouvrir la poitrine et l’avant de l’épaule.', TENUE + ' Après la table, reste très doux si l’épaule ou le coude sont sensibles.'],
   'Anges au mur': ['Dos, tête et bas du dos contre le mur, bras en chandelier : fais glisser les bras vers le haut puis redescends sans décoller.', '2 fois 10 répétitions lentes, sans cambrer. Ne force pas l’amplitude.'],
 });
+
+// Vidéos YouTube, une par exercice quand il y en a une (modifiable dans la fiche).
+const VIDEOS = {
+  'Iso pronation': 'K-u8-zGry58',
+  'Pronation lente': 'skINVSQzqE4',
+  'Iso cupping': 'm8TcXVeagAA',
+  'Cupping lent': 'B1r-popgl8I',
+  'Iso back pressure': 'd6ZotHVA86U',
+  'Back pressure lent': 'd6ZotHVA86U',
+  'Iso side pressure': 'DXRmFukFsiI',
+  'Supination / hook': 'DLW0w8JsG3U',
+  'Hammer curl': 'zC3nLlEvin4',
+  'Extension du poignet': 'ZQLMz8-KpgU',
+  'Ouverture des doigts': 'lQPppTK7mFc',
+  'Rotation externe épaule': 'ybNV36DoRfY',
+  'Triceps poulie': 'nMqQNGo4Jtg',
+  'Face pull': 'FlPJRZGjDCU',
+  'Élévations en Y': 'lXp16YozXgk',
+  'Abrahangs (10 s)': 'sBTI9qiH4UE',
+  'Blocage un bras': 'VTH-KTsb4Rc',
+  'Traction un bras assistée': 'XJfl85VGohg',
+  'Front lever': '_UjhAqYT0Nk',
+  'Fente basse': 'xI-53VbIL4k',
+  'Demi grand écart': 'h_wtmUMu0MU',
+  'Écart avant-arrière soutenu': 'y1hA4GLdZZ0',
+  'Grenouille': '8dG-dil8wNg',
+  'Écart assis': 'ZyzLt6Idl6o',
+  'Fente latérale': 'JaCbmoDqUc4',
+  'Passage d’épaules': 'riVxa9By-pM',
+  'Ouverture au mur': 'OHtz3C0v9lM',
+  'Anges au mur': 'uRWOWxfmqGQ',
+  'Head to toe': 'PYEDIeA_y5U',
+  'Pince debout': '5n_z1yOaYpQ',
+  'Pince assise': 'k21mFZe5nf0',
+  'Montée de pied sans les mains': 's4WSH1gAx5w',
+  'Rocking pied haut': 'EyNXOdh_g6U',
+  'Squat profond': 'HphjIHFGhSI',
+  'Pont': 'usyrUMFhLUc',
+  'Dead hang': 'Uk2ggvbFNOI',
+};
+for (const [name, id] of Object.entries(VIDEOS)) DESCRIPTIONS[name][2] = 'https://www.youtube.com/watch?v=' + id;

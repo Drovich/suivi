@@ -91,3 +91,10 @@ button.small{padding:2px 8px;font-size:12px;margin-left:8px}
 .schema text{fill:var(--fg);font-size:13px}
 .info .more{border:0;padding:4px 0}
 .info .more>summary{color:var(--acc);font-size:14px;padding:8px 0}
+.schema .far{stroke:var(--mut);stroke-width:4}
+.schema .fat{stroke-width:15}
+.schema .fat2{stroke-width:20}
+.schema .fort{fill:var(--acc);font-weight:700}
+.schema .pale{fill:var(--mut)}
+.main3d canvas{display:block;width:100%;max-width:330px;height:auto;margin:6px auto;touch-action:pan-y;cursor:grab}
+.main3d button{padding:5px 12px;font-size:13px;margin-left:6px}
