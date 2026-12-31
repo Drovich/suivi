@@ -221,7 +221,7 @@ function infoHtml(cat, name) {
   const x = exInfo(cat, name);
   return ((x.desc ? `<p><b>Le geste</b><br>${esc(x.desc)}</p>` : '') + (x.tips ? `<p><b>Conseils</b><br>${esc(x.tips)}</p>` : '')
     + (isLink(x.video) ? `<p><a href="${esc(x.video)}" target="_blank" rel="noopener noreferrer">Voir la vidéo${LONGUES.includes(x.video) ? ' (longue)' : ''} ↗</a></p>` : '')
-    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>') + musclesText(cat, name) + schemaHtml(name);
+    || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>') + maxText(cat, name) + musclesText(cat, name) + schemaHtml(name);
 }
 // Les cases d'un exercice : séries, répétitions ou secondes, lest.
 const exCols = (cat, name) => saved('exercises', cat, name)?.cols
@@ -263,6 +263,7 @@ function draftForm() {
       <label>Et aussi <select data-col="count">${[['reps', 'Des répétitions'], ['s', 'Des secondes'], ['', 'Rien']].map(([v, l]) => `<option value="${v}" ${d.cols.count === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Secondes par répétition <input type="number" min="0" step="any" inputmode="decimal" data-d="tempo" value="${esc(d.tempo)}"></label>
       <label>Repos entre séries, en secondes (facultatif) <input type="number" min="0" inputmode="numeric" data-d="rest" value="${esc(d.rest)}"></label>
+      ${d.cols.load ? `<label>Max mesuré, en kg${CORPS[d.name] ? ' ajoutés à ton poids' : ''} (facultatif) <input type="number" step="any" inputmode="decimal" data-d="max" value="${esc(d.max)}"></label><p class="hint">Le plus lourd que tu fais une fois proprement. Tes séances afficheront alors le % de ce max.</p>` : ''}
       <p><b>${d.cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés'}</b><br><span class="hint">Un appui : principal. Deux : secondaire (compte à moitié).</span></p>${muscleChips(d.muscles)}
       <label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
@@ -295,7 +296,8 @@ function saveDraft() {
   data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
     ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
     : { cat: d.cat, name, cols: { ...d.cols }, muscles: d.muscles, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
-  persist(); closeDraft(d.t === 'exo' ? name : null); sync();
+  if (d.t === 'exo') saveMax(d.cat, name, d.key, d.max);
+  persist(); closeDraft(d.t === 'exo' ? name : null); render(); sync();
 }
 $('libcats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { libCat = b.dataset.cat; renderLib(); } };
 $('lib').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? libOpen.add(k) : libOpen.delete(k); }, true);
@@ -319,7 +321,7 @@ $('lib').addEventListener('click', ev => {
     draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }
       : { t, cat: libCat, key, name: key || '', video: '', desc: '', tips: '', ...(key ? exInfo(libCat, key) : {}) };
     draft.name = key || '';
-    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || ''), rest: restOf(libCat, key || ''), muscles: { ...musclesOf(libCat, key || '') } });
+    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || ''), rest: restOf(libCat, key || ''), muscles: { ...musclesOf(libCat, key || '') }, max: key ? maxList(libCat, key).pop()?.value : undefined });
     renderLib(); scrollTo(0, 0);
   } else if (rm !== undefined) { draft.ex.splice(Number(rm), 1); renderLib(); }
   else if (act === 'save') saveDraft();
@@ -633,7 +635,7 @@ $('form').onsubmit = ev => {
 /* ---------- suivi ---------- */
 function describe(e) {
   const p = [];
-  if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.reps ? `${e.sets}×${e.reps}` : `${e.count} reps en ${e.sets} séries`} à +${e.load} kg`);
+  if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.reps ? `${e.sets}×${e.reps}` : `${e.count} reps en ${e.sets} séries`} à +${e.load} kg${pctText(pullPercent(e.grip, e.load, e.date))}`);
   if (e.type === 'pompes') p.push(e.sets && e.reps ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
   else if (e.type === 'bloc' && e.series) p.push(e.series.length + ' blocs');
@@ -650,7 +652,7 @@ function describe(e) {
   if (e.maxEfforts != null) p.push(e.maxEfforts + ' efforts max');
   if (e.before5 != null) p.push(e.before5 + ' blocs avant 5/10');
   if (e.back2 != null) p.push('retour à 2/10 en ' + e.back2 + ' min');
-  for (const m of ex) p.push(dose(m, e.type));
+  for (const m of ex) p.push(dose(m, e.type) + pctText(exPercent(e.type, m.name, m.load, e.date)));
   if (e.arm != null) p.push(zoneShort('arm') + ' ' + score(e.arm));
   for (const z of zoneKeys()) if (z !== 'arm' && painText(e[z])) p.push(zoneShort(z) + ' : ' + painText(e[z]));
   return p.join(' · ');

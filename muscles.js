@@ -43,22 +43,63 @@ $('lib').addEventListener('click', ev => {
   b.textContent = MUSCLES[k] + (next === 0.5 ? ' ½' : '');
 });
 
+/* ---------- charge en pourcentage du max, quand un max a été mesuré ---------- */
+// Chaque max est daté et gardé à part de la fiche : une séance se compare au dernier max connu ce jour-là.
+const LOURD = 85, TENDON = '3 à 5 min';
+// Part du poids du corps soulevée en plus du lest.
+const CORPS = { 'Suspensions doigts': 1, 'Blocage un bras': 1, 'Traction un bras assistée': 1, 'Pompes': 0.65 };
+const maxId = (cat, name) => 'max:' + libKey(cat, name);
+const maxList = (cat, name) => Object.values(data.lib.values).filter(v => !v.deleted && v.metric === maxId(cat, name)).sort((a, b) => a.date.localeCompare(b.date));
+const maxAt = (list, date) => list.filter(v => v.date <= date).pop() || list[0];
+function percent(load, max, body) {
+  const top = max + body;
+  return load == null || !(top > 0) || load + body <= 0 ? null : Math.round((load + body) / top * 100);
+}
+function exPercent(cat, name, load, date) {
+  const m = exCols(cat, name).load && maxAt(maxList(cat, name), date);
+  return m ? percent(load, m.value, (CORPS[name] || 0) * data.settings.bw) : null;
+}
+// Tractions : le test max de la même prise.
+function pullPercent(grip, load, date) {
+  const tests = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.grip === grip && e.load != null).map(e => ({ date: e.date, value: e.load })).reverse();
+  const m = maxAt(tests, date);
+  return m ? percent(load, m.value, data.settings.bw) : null;
+}
+const pctText = p => p == null ? '' : ` (${p} % du max)`;
+function maxText(cat, name) {
+  const m = maxList(cat, name).pop();
+  return m && exCols(cat, name).load ? `<p><b>Max mesuré</b><br>${comma(m.value)} kg, le ${esc(fr(m.date))}</p>` : '';
+}
+function saveMax(cat, name, oldName, typed) {
+  const now = Date.now(), put = (n, date, value) => { const id = `${maxId(cat, n)}|${date}`; data.lib.values[id] = { id, metric: maxId(cat, n), date, value, updatedAt: now }; };
+  if (oldName != null && oldName !== name) for (const v of maxList(cat, oldName)) {
+    put(name, v.date, v.value);
+    data.lib.values[v.id] = { ...v, deleted: true, updatedAt: now };
+  }
+  const last = maxList(cat, name).pop(), value = typed === '' || typed == null ? null : Number(typed);
+  if (value == null) { if (last) data.lib.values[last.id] = { ...last, deleted: true, updatedAt: now }; }
+  else if (!last || last.value !== value) put(name, today(), value);
+}
+
 /* ---------- temps par muscle et par semaine ---------- */
 const WEEKS = 8, STRETCH_GOAL = [5 * 60, 15 * 60], TARGETS0 = ['adduct', 'ischios', 'flechH', 'epaules'];
 const targets = () => custom('plan', 'stretch')?.list || TARGETS0;
 // Secondes par muscle et par lundi, étirements à part. Un exercice fait par côté compte pour un côté : c'est le temps reçu par le muscle.
 function muscleWeeks() {
-  const out = { stretch: {}, force: {} };
+  const out = { stretch: {}, force: {}, heavy: {} };
   for (const e of live()) {
     const into = out[e.type === 'etirements' ? 'stretch' : 'force'], week = monday(e.date);
     for (const x of listsOf(e)) {
       const muscles = x.key !== 'main' ? musclesOf(e.type, x.label)
         : e.type === 'pompes' ? musclesOf('renfo', 'Pompes') : e.type === 'tractions' ? MUSCLES_EX.Tractions : e.type === 'bloc' ? MUSCLES_EX.Bloc : {};
       const sec = x.list.reduce((n, s) => n + held(s), 0) / x.sides;
+      const pct = e.type === 'etirements' ? null : x.key !== 'main' ? exPercent(e.type, x.label, e.ex[x.key].load, e.date) : e.type === 'tractions' ? pullPercent(e.grip, e.load, e.date) : null;
       for (const [m, part] of Object.entries(muscles)) {
         if (!sec || !MUSCLES[m]) continue;
         into[m] ||= {};
         into[m][week] = (into[m][week] || 0) + sec * part;
+        // Lourd : seulement là où un max existe, et seulement pour les muscles principaux.
+        if (pct != null && part === 1) { out.heavy[m] ||= {}; out.heavy[m][week] = (out.heavy[m][week] || 0) + (pct >= LOURD ? sec : 0); }
       }
     }
   }
@@ -87,9 +128,9 @@ function renderMuscles() {
     const shownOnes = Object.keys(MUSCLES).filter(m => (stretch && targets().includes(m)) || of(m).some(v => v));
     const max = Math.max(stretch ? 20 * 60 : 60, ...shownOnes.flatMap(m => of(m).slice(-2)));
     const rows = shownOnes.map(m => {
-      const values = of(m), v = values[WEEKS - 1], k = `m:${kind}:${m}`;
+      const values = of(m), v = values[WEEKS - 1], k = `m:${kind}:${m}`, heavy = stretch ? null : data_.heavy[m]?.[now];
       return `<details class="mrow" data-k="${k}" ${open.has(k) ? 'open' : ''}><summary><span>${MUSCLES[m]}</span><b class="${goalClass(v, stretch) ? 'warn' : ''}">${mins(v)}</b>
-        ${weekBar(v, max, stretch)}<small>semaine passée : ${mins(values[WEEKS - 2])}</small></summary>${weekHistory(values, weeks, stretch)}<p class="hint">En minutes, par semaine.</p></details>`;
+        ${weekBar(v, max, stretch)}<small>semaine passée : ${mins(values[WEEKS - 2])}${heavy != null ? ` · dont lourd : ${mins(heavy)}` : ''}</small></summary>${weekHistory(values, weeks, stretch)}<p class="hint">En minutes, par semaine.${heavy != null ? ` Lourd : à ${LOURD} % du max ou plus. Repère pour les tendons : ${TENDON} par semaine.` : ''}</p></details>`;
     }).join('');
     return `<div class="card"><b>${title}</b><p class="hint">${hint}</p>${rows || '<p class="mut">Pas encore de données.</p>'}
       ${stretch ? `<details class="mtargets" data-k="m:targets" ${open.has('m:targets') ? 'open' : ''}><summary>Groupes visés</summary>${checks('target', Object.entries(MUSCLES), targets())}</details>` : ''}</div>`;

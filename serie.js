@@ -38,7 +38,7 @@ function target(k) {
 }
 const runHtml = k => `<div class="run" data-k="${k}">
   <div class="row"><button type="button" class="ghost" data-run="go">▶ Je commence</button><button type="button" data-run="done">✓ Série faite</button></div>
-  <p class="live" data-live></p><p class="hint" data-sets></p>
+  <p class="hint" data-pct></p><p class="live" data-live></p><p class="hint" data-sets></p>
   <button type="button" class="ghost small" data-run="undo" hidden>Retirer la dernière série</button></div>`;
 function drawRuns() {
   drawDetail(); drawDrop();
@@ -73,6 +73,8 @@ function drawRuns() {
       cls = aside ? 'aside' + (reached ? ' reached' : '') : x.q ? reached ? 'reached' : 'wait' : '';
     }
     live_.textContent = text;
+    const pct = x.m ? exPercent(type, x.m.name, x.m.load, $('date').value) : type === 'tractions' ? pullPercent($('grip').value, num('load'), $('date').value) : null;
+    box.querySelector('[data-pct]').textContent = pct == null ? '' : `Charge : ${pct} % du max`;
     live_.className = 'live ' + cls;
     box.querySelector('[data-run=go]').textContent = start ? 'Annuler le départ' : '▶ Je commence';
     box.querySelector('[data-run=undo]').hidden = !x.list.length;
