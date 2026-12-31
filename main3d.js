@@ -25,10 +25,10 @@ const MAINS = {
   'Supination / hook': { de: { dir: [0, 1, 0.8], pro: -20, flex: 15 }, a: { dir: [0, 1, 0.45], pro: -85, flex: 45 }, vue: [-46, 14], bras: true, texte: `La paume se tourne vers toi, le poignet s’enroule et tu tires. ${PAUME}` },
   'Extension du poignet': { de: { pro: 90, flex: 45 }, a: { flex: -50 }, vue: [-62, 14], texte: 'Paume vers le bas : le dos de la main remonte, l’avant-bras reste posé.' },
   'Ouverture des doigts': { de: { dir: [0, 1, 0], pro: -90, poing: 32, ecart: 0 }, a: { poing: 4, ecart: 13 }, vue: [16, 10], doigts: true, texte: `Les doigts et le pouce s’écartent contre l’élastique. ${PAUME}` },
-  'Élastique rising': { de: { rad: -28 }, a: { rad: 24 }, vue: [-62, 10], texte: 'La main monte côté pouce, l’avant-bras ne tourne pas et ne bouge pas.' },
-  'Élastique pronation haute': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, sangle: 1.0, texte: `La sangle (en orange) passe à la base des doigts. Coude à 90°, seul l’avant-bras tourne. ${PAUME}` },
-  'Élastique pronation moyenne': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, sangle: 0.5, texte: `La sangle (en orange) passe au milieu de la paume. Coude à 90°, seul l’avant-bras tourne. ${PAUME}` },
-  'Élastique pronation basse': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, sangle: -0.08, texte: `La sangle (en orange) passe au poignet. Coude à 90°, seul l’avant-bras tourne. ${PAUME}` },
+  'Élastique rising': { de: { dir: [0, 1, 0.45], rad: -28, poing: 25 }, a: { rad: 24 }, vue: [-62, 10], bras: true, sangle: [1.08, 1.24], texte: 'La sangle (en orange) passe à la première phalange. Coude posé, avant-bras relevé : la main monte côté pouce sans tourner.' },
+  'Élastique pronation haute': { de: { dir: [0, 1, 0.45], pro: -20 }, a: { pro: 75 }, vue: [-34, 14], bras: true, sangle: [0.68, 0.86], texte: `La sangle (en orange) passe un peu sous les jointures. Coude posé, avant-bras relevé : l’avant-bras tourne. ${PAUME}` },
+  'Élastique pronation moyenne': { de: { dir: [0, 1, 0.45], pro: -20 }, a: { pro: 75 }, vue: [-34, 14], bras: true, sangle: [-0.1, 0.68], texte: `La sangle (en orange) passe de chaque côté du pouce. Coude posé, avant-bras relevé : l’avant-bras tourne. ${PAUME}` },
+  'Élastique pronation basse': { de: { dir: [0, 1, 0.45], pro: -20 }, a: { pro: 75 }, vue: [-34, 14], bras: true, sangle: [-0.2, 0.02], texte: `La sangle (en orange) passe au poignet. Coude posé, avant-bras relevé : l’avant-bras tourne. ${PAUME}` },
 };
 // Un pavé qui peut s'amincir : centre du départ, axe et longueur, largeurs (a) et épaisseurs (b) aux deux bouts.
 function pave(out, p, u, len, a, b, wa, wb, la, lb, tag) {
@@ -59,9 +59,9 @@ function scene(m, k) {
   const ht = V.turn(t, h.map(v => -v), s.rad); h = V.turn(h, t, s.rad);
   const W = 0.42;
   pave(out, poignet, h, 0.95, ht, hn, 0.3, 0.15, W, 0.16, 'paume');
-  if (m.sangle != null) {
-    const q = Math.max(0, m.sangle / 0.95), wa = 0.3 + (W - 0.3) * q + 0.07;
-    pave(out, V.add(poignet, h, m.sangle - 0.09), h, 0.18, ht, hn, wa, 0.23, wa, 0.23, 'sangle');
+  for (const pos of m.sangle || []) { // les deux brins de la sangle
+    const q = Math.max(0, Math.min(1, pos / 0.95)), wa = 0.3 + (W - 0.3) * q + 0.07;
+    pave(out, V.add(poignet, h, pos - 0.05), h, 0.1, ht, hn, wa, 0.23, wa, 0.23);
     out.slice(-6).forEach(f => { f.tag = 'sangle'; });
   }
   const bouts = [];
