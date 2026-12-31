@@ -455,22 +455,51 @@ function slideTo(input, x) {
   input.value = k * 10;
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
+// Une seule direction par geste : curseur s'il est nettement horizontal, sinon défilement. Quand le navigateur
+// a déjà renoncé à défiler (départ un peu de travers), on fait défiler la page nous-mêmes, avec l'élan à la fin.
+let coast = 0;
+function glide(speed) {
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min(40, now - last); last = now;
+    scrollBy(0, speed * dt); speed *= Math.pow(0.996, dt);
+    coast = Math.abs(speed) > 0.03 ? requestAnimationFrame(step) : 0;
+  };
+  coast = requestAnimationFrame(step);
+}
+addEventListener('pointerdown', () => { cancelAnimationFrame(coast); coast = 0; }, true);
 $('zones').addEventListener('pointerdown', ev => {
-  const box = ev.target.classList.contains('slide') ? ev.target : null;
+  const box = ev.target.classList.contains('slide') ? ev.target : null, input = box && box.firstElementChild;
   // Un appui qui sert à arrêter le défilement ne compte pas.
-  slide = box && Date.now() - scrolled > 200 ? { box, input: box.firstElementChild, id: ev.pointerId, x: ev.clientX, y: ev.clientY, on: false } : null;
+  slide = box ? { box, input, id: ev.pointerId, x: ev.clientX, y: ev.clientY, mode: '', before: scaleValue(input), tap: Date.now() - scrolled > 200 } : null;
 });
 $('zones').addEventListener('pointermove', ev => {
-  if (!slide || ev.pointerId !== slide.id) return;
-  const dx = Math.abs(ev.clientX - slide.x), dy = Math.abs(ev.clientY - slide.y);
-  if (!slide.on) {
-    if (dy > 8 && dy >= dx) return void (slide = null);
-    if (dx <= 8) return;
-    slide.on = true; slide.box.setPointerCapture(ev.pointerId);
+  const s = slide;
+  if (!s || ev.pointerId !== s.id) return;
+  const dx = Math.abs(ev.clientX - s.x), dy = Math.abs(ev.clientY - s.y);
+  const scroll = () => { s.mode = 'scroll'; s.lastY = ev.clientY; s.lastT = ev.timeStamp; s.speed = 0; };
+  if (!s.mode) {
+    if (dx > 8 || dy > 8) { s.tap = false; s.box.setPointerCapture(s.id); }
+    if (dy > 8 && dy >= dx) scroll();
+    else if (dx > 18 && dx > dy * 1.7) { s.mode = 'slide'; s.since = ev.timeStamp; }
+  } else if (s.mode === 'slide' && ev.timeStamp - s.since < 350 && dy > 30 && dy > dx) {
+    setScale(s.input.id, s.before); scroll(); // c'était finalement un défilement
   }
-  slideTo(slide.input, ev.clientX);
+  if (s.mode === 'slide') slideTo(s.input, ev.clientX);
+  if (s.mode === 'scroll') {
+    const d = s.lastY - ev.clientY, dt = ev.timeStamp - s.lastT;
+    if (d) scrollBy(0, d);
+    if (dt > 0) s.speed = 0.7 * d / dt + 0.3 * s.speed;
+    s.lastY = ev.clientY; s.lastT = ev.timeStamp;
+  }
 });
-$('zones').addEventListener('pointerup', ev => { if (slide && ev.pointerId === slide.id) slideTo(slide.input, ev.clientX); slide = null; });
+$('zones').addEventListener('pointerup', ev => {
+  const s = slide;
+  slide = null;
+  if (!s || ev.pointerId !== s.id) return;
+  if (s.mode === 'slide' || (!s.mode && s.tap)) slideTo(s.input, ev.clientX);
+  if (s.mode === 'scroll' && ev.timeStamp - s.lastT < 60 && Math.abs(s.speed) > 0.1) glide(s.speed);
+});
 $('zones').addEventListener('pointercancel', () => { slide = null; });
 for (const name of ['input', 'click']) $('zones').addEventListener(name, ev => {
   if (ev.target.type !== 'range') return;

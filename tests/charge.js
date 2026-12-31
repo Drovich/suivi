@@ -35,5 +35,19 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await touch('touchStart',40,y);for(let i=1;i<=10;i++)await touch('touchMove',40+i*15,y);await touch('touchEnd');
  const slid=await v();assert(slid>4&&slid<6,'glisser : '+slid);
  await touch('touchStart',b.x+b.width-16,y);await touch('touchEnd');assert(await v()>9.8,'toucher');
+ // départ de travers puis vertical : la page défile, le curseur garde sa valeur
+ const path=async pts=>{await touch('touchStart',...pts[0]);for(const p of pts.slice(1)){await touch('touchMove',...p);await q.waitForTimeout(16);}await touch('touchEnd');await q.waitForTimeout(900);};
+ const top=()=>q.evaluate(()=>scrollY);
+ for(const side of [12,16,30]){
+  await q.evaluate(()=>scrollTo(0,300));await q.clock.setFixedTime(new Date(Date.parse('2027-01-14T19:03:00')+side*1000));await q.waitForTimeout(300);
+  b=await at();y=b.y+b.height/2;const v0=await v(),t0=await top();
+  await path([[200,y],[200+side/2,y+1],[200+side,y+2],...Array.from({length:12},(_,i)=>[200+side,y+2+(i+1)*8])]);
+  assert.equal(await v(),v0,'valeur gardée, départ de '+side);assert(await top()<t0-40,'défile, départ de '+side+' : '+t0+' → '+await top());
+ }
+ // glisser en dérivant un peu vers le bas : la page ne bouge pas
+ await q.evaluate(()=>scrollTo(0,300));await q.clock.setFixedTime(new Date('2027-01-14T19:09:00'));await q.waitForTimeout(300);
+ b=await at();y=b.y+b.height/2;const t1=await top();
+ await path([[330,y],...Array.from({length:15},(_,i)=>[330-(i+1)*14,y+(i+1)*2])]);
+ assert(await v()<4,'glisser avec dérive');assert.equal(await top(),t1,'la page reste en place');
  assert.deepEqual(errors,[]);console.log('OK charge');await br.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});
