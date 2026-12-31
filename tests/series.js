@@ -19,7 +19,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.screenshot({path:'/tmp/t/serie.png'});
  await q.click('#setdone');await q.click('#setundo');assert.equal((await all())[0].count,25);
  await q.click('#save');let list=await all();assert.equal(list.length,1,'pas de doublon');assert.equal(list[0].count,25);
- assert.equal(await txt('#setlist'),'');assert((await txt('#history')).includes('25 pompes · repos ~1:30'));
+ assert.equal(await txt('#setlist'),'');assert((await txt('#history')).includes('25 pompes · repos ~1:05'));
  // modifier sans toucher aux totaux garde le détail ; les retaper le remplace
  const edit=async()=>{await q.click('[data-tab=log]');await q.evaluate(()=>document.querySelectorAll('#history details').forEach(d=>d.open=true));await q.click('#history [data-edit]');};
  await edit();await q.click('#save');assert.equal((await all())[0].series.length,3);

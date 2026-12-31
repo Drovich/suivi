@@ -529,6 +529,7 @@ setInterval(() => { const c = chrono(); if (c && !c.end) drawChrono(); }, 1000);
 /* ---------- séries une à une ---------- */
 // Chaque série est enregistrée tout de suite dans une séance du jour, avec son heure : on en tire les repos.
 const SERIE = 'suivi-serie', REPOS_MAX = 60 * 60000; // au-delà, ce n'est plus un repos
+const SEC_REP = 2.5; // durée supposée d'une répétition
 // La séance à séries affichée : celle qu'on modifie, sinon celle en cours pour ce jour et cette activité.
 function serieHere() {
   const e = data.entries[editing || localStorage.getItem(SERIE)];
@@ -632,7 +633,8 @@ function describe(e) {
   if (e.type === 'pompes') p.push(e.sets ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
   else if (e.series) p.push(e.count + ' reps');
-  const gaps = (e.series || []).slice(1).map((s, i) => s.t - e.series[i].t).filter(g => g < REPOS_MAX).sort((a, b) => a - b);
+  // L'écart entre deux validations contient la série elle-même : on la retire. Les heures brutes restent enregistrées.
+  const gaps = (e.series || []).slice(1).map((s, i) => [s.t - e.series[i].t, s.r]).filter(([g]) => g < REPOS_MAX).map(([g, r]) => Math.max(0, g - r * SEC_REP * 1000)).sort((a, b) => a - b);
   if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
   const held = tension(e.ex, e.type);

@@ -139,7 +139,7 @@ const PAR_COTE = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière sou
 const TEMPO = {
   'Iso pronation': 3, 'Iso cupping': 3, 'Iso back pressure': 3, 'Iso side pressure': 3,
   'Pronation lente': 6, 'Cupping lent': 6, 'Back pressure lent': 6, 'Supination / hook': 6, 'Hammer curl': 4,
-  'Extension du poignet': 4, 'Ouverture des doigts': 3, 'Rotation externe épaule': 4, 'Triceps poulie': 3, 'Face pull': 3, 'Pompes': 3, 'Élévations en Y': 4,
+  'Extension du poignet': 4, 'Ouverture des doigts': 3, 'Rotation externe épaule': 4, 'Triceps poulie': 3, 'Face pull': 3, 'Pompes': 2.5, 'Élévations en Y': 4,
   'Élastique rising': 4, 'Élastique pronation haute': 4, 'Élastique pronation moyenne': 4, 'Élastique pronation basse': 4,
   'Abrahangs (10 s)': 10, 'Suspensions doigts': 7, 'Blocage un bras': 4, 'Traction un bras assistée': 4, 'Front lever': 7,
   'Passage d’épaules': 4, 'Anges au mur': 5, 'Fente latérale': 4, 'Montée de pied sans les mains': 5, 'Rocking pied haut': 6,
