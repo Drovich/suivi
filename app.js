@@ -439,12 +439,15 @@ function showPlan() {
 const propose = (id, v) => { if ($(id).value !== '' && !$(id).dataset.auto) return; $(id).value = v; $(id).dataset.auto = v === '' ? '' : '1'; };
 for (const id of ['duration', 'psets', 'preps']) $(id).addEventListener('input', () => { $(id).dataset.auto = ''; });
 function prefill() {
-  showPlan();
+  showPlan(); drawChrono();
   if (editing || !$('date').value) return;
   for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
   const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));
   const left = goal ? Math.max(0, goalTarget(goal, date) - goalDone(goal, date)) : 0;
   if (goal && goal.unit === 'min') propose('duration', left || '');
+  const c = chronoHere();
+  if (c && c.end && minutes(c) <= TROP) propose('duration', minutes(c));
+  else if (c && c.end) propose('duration', '');
   if (type === 'pompes' || (goal && goal.unit === 'reps')) {
     // Une série, de la taille de la dernière saisie, sans dépasser ce qui reste.
     const last = live().find(e => e.type === type && e.reps);
@@ -463,6 +466,50 @@ function prefill() {
     $('load').value = k === 'lourd' && t ? Math.max(0, t.load - 10) : '';
   }
 }
+/* ---------- chrono de séance ---------- */
+// Gardé sur ce téléphone seulement : on retient l'heure de début, le temps se calcule, appli fermée ou non.
+const CHRONO = 'suivi-chrono', TROP = 4 * 60; // au-delà (en minutes), on suppose un chrono oublié
+const chrono = () => { try { const c = JSON.parse(localStorage.getItem(CHRONO)); return c && typeDef(c.type) && c.start ? c : null; } catch (e) { return null; } };
+const setChrono = c => { c ? localStorage.setItem(CHRONO, JSON.stringify(c)) : localStorage.removeItem(CHRONO); drawChrono(); };
+const dayOf = ms => iso(new Date(ms));
+const minutes = c => Math.max(1, Math.round(((c.end || Date.now()) - c.start) / 60000));
+// Le chrono concerne-t-il la saisie affichée ?
+const chronoHere = () => { const c = chrono(), d = $('date').value; return c && !editing && c.type === type && typeDef(type).fields.includes('duration') && (d === dayOf(c.start) || (!c.end && d === today())) ? c : null; };
+function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), two = v => String(v).padStart(2, '0');
+  return (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60);
+}
+function drawChrono() {
+  const c = chrono();
+  $('go').hidden = !!c || !!editing || $('date').value !== today() || !typeDef(type).fields.includes('duration');
+  $('chrono').hidden = !c;
+  document.body.classList.toggle('timing', !!c);
+  if (!c) return;
+  $('chrono-text').textContent = c.end ? `${typeName(c.type)} · ${minutes(c)} min, à enregistrer` : `${typeName(c.type)} · ${clock(Date.now() - c.start)}`;
+  $('chrono-stop').textContent = c.end ? 'Voir' : 'Terminer';
+  $('chrono-resume').hidden = !c.end;
+}
+$('go').onclick = () => { setChrono({ type, start: Date.now() }); $('msg').textContent = ''; };
+$('chrono-stop').onclick = () => {
+  const c = chrono();
+  if (!c) return drawChrono();
+  c.end ||= Date.now();
+  setChrono(c);
+  if (editing) reset();
+  show('add');
+  if (type !== c.type) setType(c.type);
+  $('date').value = dayOf(c.start);
+  prefill();
+  $('msg').textContent = minutes(c) > TROP ? `Chrono lancé il y a ${Math.round(minutes(c) / 60)} h : indique la durée toi-même.` : 'Complète puis enregistre.';
+  $('save').scrollIntoView({ block: 'center' });
+};
+$('chrono-resume').onclick = () => { const c = chrono(); if (!c) return; delete c.end; setChrono(c); if ($('duration').dataset.auto) { $('duration').value = ''; $('duration').dataset.auto = ''; } };
+$('chrono-drop').onclick = () => {
+  const b = $('chrono-drop');
+  if (b.textContent === '✕') { b.textContent = 'Sûr ?'; setTimeout(() => b.textContent = '✕', 3000); return; }
+  b.textContent = '✕'; setChrono(null);
+};
+setInterval(() => { const c = chrono(); if (c && !c.end) drawChrono(); }, 1000);
 let dirty = false; // saisie commencée et pas encore enregistrée
 function reset() {
   editing = null;
@@ -500,6 +547,14 @@ $('form').onsubmit = ev => {
     if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load }));
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
+  }
+  const c = chronoHere();
+  if (c) {
+    c.end ||= Date.now();
+    Object.assign(e, { start: c.start, end: c.end });
+    // Une durée tapée à la main reste ; sinon c'est celle du chrono.
+    if ((e.duration == null || $('duration').dataset.auto) && minutes(c) <= TROP) e.duration = minutes(c);
+    setChrono(null);
   }
   data.entries[id] = e; persist(); reset(); render(); sync();
   $('msg').textContent = 'Séance enregistrée.';
@@ -569,13 +624,14 @@ $('history').addEventListener('click', ev => {
   } else {
     const e = data.entries[b.dataset.edit];
     reset(); editing = e.id; setType(e.type);
+    for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
     for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
     drawZones(zoneKeys().filter(z => level(e[z]) > 0));
     for (const el of $('zones').querySelectorAll('input')) setScale(el.id, e[el.id] ?? (el.id === 'arm' ? null : 0));
     if (e.type === 'pompes' || typeDef(e.type).fields.includes('reps')) { $('psets').value = e.sets ?? (e.count ? 1 : ''); $('preps').value = e.reps ?? e.count ?? ''; }
     moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
     for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
-    syncKind(); showPlan(); $('cancel').hidden = false; show('add');
+    syncKind(); showPlan(); drawChrono(); $('cancel').hidden = false; show('add');
   }
 });
 
