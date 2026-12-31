@@ -23,7 +23,7 @@ const ISO = 'Monte en force en 2 s, tiens 3 s, relâche sans à-coup. 4 contract
 const LENT = '3 s à l’aller, 3 s au retour, 2 à 3 répétitions en réserve, 2 à 3 min de repos.';
 const ANTA = '2 séries de 12 à 15, 3 répétitions en réserve, sans chercher le pump.';
 const VIDEO = 'https://youtu.be/Q5VnihZmPSM';
-const ELASTIQUE = 'Élastique de 5 à 10 kg, 2 s à l’aller, 2 s au retour, effort 3 ou 4 sur 10, sans brûlure. Une douleur à l’intérieur du coude arrête l’exercice.';
+const ELASTIQUE = 'Élastique de 5 à 10 kg, 1 à 2 s par répétition, effort 3 ou 4 sur 10, sans brûlure. Une douleur à l’intérieur du coude arrête l’exercice.';
 const DESCRIPTIONS = {
   'Iso pronation': ['Sangle autour de la main, fixée bas. Avant-bras à l’horizontale, coude calé : tu pousses comme pour tourner la paume vers le bas contre le point fixe.', ISO + ' Jamais à froid. Une douleur à l’intérieur du coude arrête l’exercice.'],
   'Iso cupping': ['Sangle dans la paume, coude calé : poignet fléchi, tu enroules la main vers toi contre la résistance.', ISO + ' Garde l’épaule basse.'],
@@ -140,7 +140,7 @@ const TEMPO = {
   'Iso pronation': 3, 'Iso cupping': 3, 'Iso back pressure': 3, 'Iso side pressure': 3,
   'Pronation lente': 6, 'Cupping lent': 6, 'Back pressure lent': 6, 'Supination / hook': 6, 'Hammer curl': 4,
   'Extension du poignet': 4, 'Ouverture des doigts': 3, 'Rotation externe épaule': 4, 'Triceps poulie': 3, 'Face pull': 3, 'Pompes': 2.5, 'Élévations en Y': 4,
-  'Élastique rising': 4, 'Élastique pronation haute': 4, 'Élastique pronation moyenne': 4, 'Élastique pronation basse': 4,
+  'Élastique rising': 1.5, 'Élastique pronation haute': 1.5, 'Élastique pronation moyenne': 1.5, 'Élastique pronation basse': 1.5,
   'Abrahangs (10 s)': 10, 'Suspensions doigts': 7, 'Blocage un bras': 4, 'Traction un bras assistée': 4, 'Front lever': 7,
   'Passage d’épaules': 4, 'Anges au mur': 5, 'Fente latérale': 4, 'Montée de pied sans les mains': 5, 'Rocking pied haut': 6,
 };

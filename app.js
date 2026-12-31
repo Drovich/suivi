@@ -260,6 +260,7 @@ function draftForm() {
     ? `<div class="checks"><label><input type="checkbox" data-col="sets" ${d.cols.sets ? 'checked' : ''}> Noter des séries</label>
         <label><input type="checkbox" data-col="load" ${d.cols.load ? 'checked' : ''}> Noter un lest (kg)</label></div>
       <label>Et aussi <select data-col="count">${[['reps', 'Des répétitions'], ['s', 'Des secondes'], ['', 'Rien']].map(([v, l]) => `<option value="${v}" ${d.cols.count === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Secondes par répétition <input type="number" min="0" step="any" inputmode="decimal" data-d="tempo" value="${esc(d.tempo)}"></label>
       <label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
       <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
@@ -290,7 +291,7 @@ function saveDraft() {
   if (d.key != null && d.key !== name) data.lib[part][libKey(d.cat, d.key)] = { cat: d.cat, name: d.key, deleted: true, updatedAt: now };
   data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
     ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
-    : { cat: d.cat, name, cols: { ...d.cols }, desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
+    : { cat: d.cat, name, cols: { ...d.cols }, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
   persist(); closeDraft(d.t === 'exo' ? name : null); sync();
 }
 $('libcats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { libCat = b.dataset.cat; renderLib(); } };
@@ -315,7 +316,7 @@ $('lib').addEventListener('click', ev => {
     draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }
       : { t, cat: libCat, key, name: key || '', video: '', desc: '', tips: '', ...(key ? exInfo(libCat, key) : {}) };
     draft.name = key || '';
-    if (t === 'exo') draft.cols = { ...exCols(libCat, key || '') };
+    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || '') });
     renderLib(); scrollTo(0, 0);
   } else if (rm !== undefined) { draft.ex.splice(Number(rm), 1); renderLib(); }
   else if (act === 'save') saveDraft();
@@ -359,7 +360,7 @@ const lastMove = name => { for (const e of live()) { const m = (e.ex || []).find
 // La séance type prime ; une case vide reprend la dernière valeur saisie pour cet exercice.
 const newMove = (name, sets = null, reps = null, load = null) => {
   const last = lastMove(name) || {}, c = exCols(type, name);
-  return { name, sets: c.sets ? sets ?? last.sets ?? null : null, reps: c.count ? reps ?? last.reps ?? null : null, load: c.load ? load ?? last.load ?? null : null };
+  return { name, sets: c.sets ? sets ?? last.sets ?? null : null, reps: c.count ? reps ?? last.reps ?? null : null, load: c.load ? load ?? last.load ?? null : null, p: c.count === 'reps' ? tempoOf(type, name) : null };
 };
 const openInfo = new Set();
 function fillPickers(t) {
@@ -371,9 +372,11 @@ function buildMoves(t) {
   fillPickers(t);
   drawMoves();
 }
+// Secondes par répétition : le réglage de l'exercice, sinon la valeur d'origine.
+const tempoOf = (cat, name) => saved('exercises', cat, name)?.tempo ?? TEMPO[name] ?? SEC_REP;
 // Secondes sous tension d'une liste d'exercices. L'unité notée à l'enregistrement (u) prime sur le réglage actuel.
 const tension = (lines, cat) => (lines || []).reduce((total, l) => {
-  const per = (l.u || exCols(cat, l.name).count) === 's' ? 1 : TEMPO[l.name] || 0;
+  const per = (l.u || exCols(cat, l.name).count) === 's' ? 1 : l.p ?? tempoOf(cat, l.name);
   return total + (l.sets ?? 1) * (l.reps || 0) * per * (PAR_COTE.includes(l.name) ? 2 : 1);
 }, 0);
 const span = sec => sec < 90 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
@@ -382,19 +385,19 @@ function drawTension() {
   $('tension').textContent = tensionText(tension(moves, type), type);
   if (type === 'etirements') prefill();
 }
-const numberFields = (m, i, cat) => { const c = exCols(cat, m.name); return [c.sets && ['sets', 'Séries'], c.count && ['reps', c.count === 's' ? 'Secondes' : 'Reps'], c.load && ['load', 'Kg']].filter(Boolean).map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')
+const numberFields = (m, i, cat, live) => { const c = exCols(cat, m.name); return [c.sets && ['sets', 'Séries'], c.count && ['reps', c.count === 's' ? 'Secondes' : 'Reps'], c.load && ['load', 'Kg'], live && c.count === 'reps' && ['p', 's/rép.']].filter(Boolean).map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(f === 'p' ? m.p ?? tempoOf(cat, m.name) : m[f])}"></label>`).join('')
   + `<button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button>`; };
 function drawMoves() {
   queueMicrotask(drawTension); // une fois la liste à jour
   $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
     <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>
-    ${numberFields(m, i, moves.kind)}</div>`).join('');
+    ${numberFields(m, i, moves.kind, true)}</div>`).join('');
 }
 $('exlist').addEventListener('toggle', ev => { const n = ev.target.dataset.info; if (n) ev.target.open ? openInfo.add(n) : openInfo.delete(n); }, true);
 $('addex').onchange = () => {
   const name = $('addex').value;
   $('addex').value = '';
-  if (name === '__new') { libCat = type; draft = { t: 'exo', cat: type, key: null, name: '', desc: '', tips: '', video: '', cols: { ...exCols(type, '') }, back: true }; return show('lib'); }
+  if (name === '__new') { libCat = type; draft = { t: 'exo', cat: type, key: null, name: '', desc: '', tips: '', video: '', cols: { ...exCols(type, '') }, tempo: SEC_REP, back: true }; return show('lib'); }
   if (name) moves.push(newMove(name));
   drawMoves();
 };
@@ -542,10 +545,12 @@ function tally(series) {
 function drawSeries() {
   const e = $('push').hidden ? null : serieHere(), list = e ? e.series : [];
   $('serie').hidden = $('push').hidden || (!!editing && !e);
-  $('setdone').hidden = !!editing;
+  $('setdone').hidden = $('setseclabel').hidden = !!editing;
   $('setundo').hidden = !!editing || !list.length;
   $('psets').readOnly = !editing && !!list.length;
-  const last = list[list.length - 1], since = last ? Date.now() - last.t : Infinity;
+  const last = list[list.length - 1];
+  if ($('setsec').value === '') $('setsec').value = last?.p ?? tempoOf('renfo', type === 'pompes' ? 'Pompes' : '');
+  const since = last ? Date.now() - last.t : Infinity;
   $('setrest').textContent = !editing && since < REPOS_MAX ? 'Repos ' + clock(since) : '';
   $('setlist').textContent = list.length ? `Séries notées : ${list.map(s => s.r).join(' · ')} = ${tally(list).count}` : '';
 }
@@ -558,7 +563,7 @@ $('setdone').onclick = () => {
   const r = num('preps');
   if (!(r > 0) || !$('date').value) return void ($('msg').textContent = 'Indique le nombre de répétitions de la série.');
   const e = serieHere() || { id: newId(), type, date: $('date').value, createdAt: Date.now(), note: '' };
-  saveSeries(e, [...(e.series || []), { r, t: Date.now() }]);
+  saveSeries(e, [...(e.series || []), { r, t: Date.now(), p: num('setsec') ?? SEC_REP }]);
   $('psets').value = data.entries[e.id].series.length; $('psets').dataset.auto = $('preps').dataset.auto = '';
   $('msg').textContent = ''; dirty = false;
 };
@@ -603,7 +608,7 @@ $('form').onsubmit = ev => {
     const fields = typeDef(type).fields;
     for (const f of ['duration', 'effort', 'distance']) if (fields.includes(f)) e[f] = num(f);
     if (fields.includes('reps')) Object.assign(e, { sets: num('psets'), reps: num('preps') });
-    if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load, u: exCols(type, m.name).count }));
+    if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load, u: exCols(type, m.name).count, p: exCols(type, m.name).count === 'reps' ? m.p ?? tempoOf(type, m.name) : null }));
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
   }
@@ -634,7 +639,7 @@ function describe(e) {
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
   else if (e.series) p.push(e.count + ' reps');
   // L'écart entre deux validations contient la série elle-même : on la retire. Les heures brutes restent enregistrées.
-  const gaps = (e.series || []).slice(1).map((s, i) => [s.t - e.series[i].t, s.r]).filter(([g]) => g < REPOS_MAX).map(([g, r]) => Math.max(0, g - r * SEC_REP * 1000)).sort((a, b) => a - b);
+  const gaps = (e.series || []).slice(1).map((s, i) => [s.t - e.series[i].t, s.r * (s.p ?? SEC_REP)]).filter(([g]) => g < REPOS_MAX).map(([g, held]) => Math.max(0, g - held * 1000)).sort((a, b) => a - b);
   if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
   const held = tension(e.ex, e.type);
