@@ -14,7 +14,7 @@ const score = v => String(Math.round(v * 10) / 10).replace('.', ',') + '/10';
 const painText = v => typeof v === 'string' ? (v === 'gene' ? 'gêne' : v === 'douleur' ? 'douleur' : '') : v > 0 ? score(v) : '';
 const flagged = (list, f) => list.some(e => level(e[f]) >= 2);
 
-const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
+const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {}, goals: {}, plan: {}, rows: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
 // Fusion : pour chaque élément, la modification la plus récente gagne.
 function merge(a, b) {
   const out = empty();
@@ -59,9 +59,19 @@ async function sync() {
   const headers = { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' };
   try {
     for (let attempt = 0; ; attempt++) {
-      const got = await fetch(url + '?t=' + Date.now(), { headers });
+      const got = await fetch(url + '?t=' + Date.now(), { headers: { ...headers, Accept: 'application/vnd.github.object+json' } });
       let remote = null, sha;
-      if (got.ok) { const j = await got.json(); sha = j.sha; remote = JSON.parse(fromB64(j.content)); }
+      if (got.ok) {
+        const j = await got.json(); sha = j.sha;
+        let text = j.content ? fromB64(j.content) : '';
+        // Au-delà de 1 Mo, le contenu n'est pas joint : on le demande à part.
+        if (!text) {
+          const raw = await fetch(url + '?raw=' + Date.now(), { headers: { ...headers, Accept: 'application/vnd.github.raw+json' } });
+          if (!raw.ok) throw new Error('erreur ' + raw.status);
+          text = await raw.text();
+        }
+        remote = JSON.parse(text);
+      }
       else if (got.status !== 404) throw new Error(got.status === 401 ? 'jeton refusé' : 'erreur ' + got.status);
       data = merge(remote, data); persist();
       if (remote && stable(remote) === stable(data)) break;
@@ -85,26 +95,8 @@ async function sync() {
   }
 }
 
-/* ---------- défi pompes 2027 : n pompes le n-ième jour de l'année ---------- */
-const pushTarget = date => { const n = Math.round((parse(date) - parse('2027-01-01')) / 864e5) + 1; return n >= 1 && n <= 365 ? n : 0; };
-// Seules les saisies « Pompes » comptent : celles du renfo sont en bonus.
-const pushIn = e => e.type === 'pompes' ? e.count : 0;
-const pushDays = () => live().reduce((m, e) => m.set(e.date, (m.get(e.date) || 0) + pushIn(e)), new Map());
-function pushCard() {
-  if (!shown('pompes')) return '';
-  const date = today(), target = pushTarget(date);
-  if (!target) return date < '2027-01-01' ? '<div class="card"><b>Pompes</b><div>Le défi commence le 1ᵉʳ janvier 2027 avec 1 pompe.</div></div>' : '';
-  const days = pushDays(), done = days.get(date) || 0, left = Math.max(0, target - done);
-  let ok = 0, total = 0;
-  for (const [d, n] of days) { const t = pushTarget(d); if (t && d <= date) { total += n; if (n >= t) ok++; } }
-  return `<div class="card"><div class="mut">Pompes du jour</div><div class="big">${done} / ${target}</div>
-    <progress max="${target}" value="${Math.min(done, target)}"></progress>
-    <div class="mut">Jours réussis : ${ok} sur ${target} · ${total} pompes depuis le 1ᵉʳ janvier</div>
-    ${left ? `<button data-push="${left}">J’ai fait les ${left} restantes</button>` : '<div>Objectif du jour atteint.</div>'}</div>`;
-}
-
 /* ---------- activités et douleurs suivies, modifiables dans l'onglet Programme ---------- */
-const ZONES0 = { arm: ['Avant-bras', 'avant-bras'], elbow: ['Coude / biceps', 'coude'], wrist: ['Poignet', 'poignet'], fingers: ['Doigts', 'doigts'] };
+const ZONES0 = { arm: ['Avant-bras', 'avant-bras'], elbow: ['Coude / biceps', 'coude'], wrist: ['Poignet', 'poignet'], fingers: ['Doigts', 'doigts'], shoulder: ['Épaule', 'épaule'], hip: ['Hanche / adducteurs', 'hanche'] };
 const FIELDS = { duration: 'Durée', effort: 'Intensité', distance: 'Distance', reps: 'Séries × répétitions', exercises: 'Exercices et séances types' };
 // « fixed » : formulaire propre à l'activité, on ne change pas ses champs.
 const TYPE_DEFS = {
@@ -114,6 +106,7 @@ const TYPE_DEFS = {
   bras: { name: 'Bras de fer', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow'] },
   bloc: { name: 'Bloc', fields: ['duration', 'effort'], zones: ['arm', 'elbow', 'fingers'] },
   renfo: { name: 'Renfo', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow', 'fingers'] },
+  etirements: { name: 'Étirements', fields: ['duration', 'exercises'], zones: ['shoulder', 'hip'] },
   course: { name: 'Course', fields: ['duration', 'distance'], zones: ['arm', 'elbow'] },
   autre: { name: 'Autre', fields: ['duration', 'effort'], zones: ['arm', 'elbow'] },
 };
@@ -133,85 +126,6 @@ const typeName = id => typeDef(id).name;
 const zoneName = id => custom('zones', id)?.name ?? ZONES0[id]?.[0] ?? id;
 const zoneShort = id => custom('zones', id)?.name.toLowerCase() ?? ZONES0[id]?.[1] ?? id;
 
-let conf = null;
-const checks = (group, items, on) => `<div class="checks">${items.map(([v, l]) => `<label><input type="checkbox" data-g="${group}" value="${esc(v)}" ${on.includes(v) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>`;
-function renderProg() {
-  $('pullsettings').hidden = !!conf || !shown('tractions');
-  if (conf) return void ($('prog').innerHTML = confForm());
-  const row = (t, id, name, sub) => `<div class="item"><div><b>${esc(name)}</b><br><span class="mut">${esc(sub)}</span></div><button type="button" class="ghost" data-conf="${t}" data-id="${esc(id)}">Modifier</button></div>`;
-  $('prog').innerHTML = `<h2>Activités</h2><div class="card">${typeIds().map(id => row('type', id, typeName(id), (shown(id) ? '' : 'masquée · ') + (typeDef(id).zones.map(zoneShort).join(', ') || 'aucune douleur suivie'))).join('')}</div>
-    <button type="button" class="ghost wide" data-conf="type">＋ Nouvelle activité</button>
-    <h2>Douleurs suivies</h2><div class="card">${zoneIds().map(id => row('zone', id, zoneName(id), typeIds().filter(t => shown(t) && typeDef(t).zones.includes(id)).map(typeName).join(', ') || 'suivie nulle part')).join('')}</div>
-    <button type="button" class="ghost wide" data-conf="zone">＋ Nouvelle douleur à suivre</button>`;
-}
-function confForm() {
-  const c = conf, isType = c.t === 'type', builtin = !!(isType ? TYPE_DEFS : ZONES0)[c.key];
-  const body = isType
-    ? `<div class="checks"><label><input type="checkbox" data-c="show" ${c.show ? 'checked' : ''}> Proposée dans Séance</label></div>
-      ${c.key === 'tractions' || c.key === 'pompes' ? '<p class="hint">La masquer masque aussi son programme.</p>' : ''}
-      ${TYPE_DEFS[c.key]?.fixed ? '' : `<h2>Ce qu’on note</h2>${checks('fields', Object.entries(FIELDS), c.fields)}`}
-      <h2>Douleurs suivies</h2>${checks('zones', zoneIds().map(z => [z, zoneName(z)]), c.zones)}`
-    : `<h2>Dans quelles activités ?</h2>${checks('types', typeIds().map(t => [t, typeName(t)]), c.types)}`;
-  return `<h2>${c.key ? esc(isType ? typeName(c.key) : zoneName(c.key)) : isType ? 'Nouvelle activité' : 'Nouvelle douleur à suivre'}</h2>
-    <label>Nom <input data-c="name" maxlength="40" value="${esc(c.name)}"></label>${body}
-    <p class="warn" id="confmsg" role="status"></p>
-    <button type="button" class="wide" data-act="save">Enregistrer</button>
-    <button type="button" class="ghost wide" data-act="cancel">Annuler</button>
-    ${builtin && custom(isType ? 'types' : 'zones', c.key) ? '<button type="button" class="ghost wide" data-act="reset">Revenir à l’original</button>' : ''}
-    ${c.key && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
-}
-function closeConf(changed) {
-  conf = null;
-  if (changed) { persist(); if (!editing) reset(); render(); sync(); }
-  renderProg(); scrollTo(0, 0);
-}
-function saveConf() {
-  const c = conf, isType = c.t === 'type', name = c.name.trim(), now = Date.now();
-  const fail = t => { $('confmsg').textContent = t; };
-  if (!name) return fail('Donne un nom.');
-  const others = (isType ? typeIds() : zoneIds()).filter(id => id !== c.key);
-  if (others.some(id => (isType ? typeName(id) : zoneName(id)).toLowerCase() === name.toLowerCase())) return fail('Ce nom existe déjà.');
-  const id = c.key || (isType ? 'type_' : 'zone_') + newId();
-  if (isType) {
-    if (!c.show && !others.some(shown)) return fail('Garde au moins une activité.');
-    data.lib.types[id] = { id, name, hidden: !c.show, fields: c.fields, zones: c.zones, updatedAt: now };
-  } else {
-    data.lib.zones[id] = { id, name, updatedAt: now };
-    for (const t of typeIds()) {
-      const d = typeDef(t), want = c.types.includes(t);
-      if (d.zones.includes(id) !== want) data.lib.types[t] = { id: t, name: d.name, hidden: !!d.hidden, fields: d.fields, zones: want ? [...d.zones, id] : d.zones.filter(z => z !== id), updatedAt: now };
-    }
-  }
-  closeConf(true);
-}
-$('prog').addEventListener('input', ev => {
-  const { c, g } = ev.target.dataset, el = ev.target;
-  if (c) conf[c] = el.type === 'checkbox' ? el.checked : el.value;
-  if (g) conf[g] = el.checked ? [...conf[g], el.value] : conf[g].filter(v => v !== el.value);
-});
-$('prog').addEventListener('click', ev => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  const { conf: t, id, act } = b.dataset;
-  if (t === 'type') {
-    const d = id ? typeDef(id) : { name: '', fields: ['duration'], zones: [] };
-    conf = { t, key: id || null, name: d.name, show: !d.hidden, fields: [...d.fields], zones: [...d.zones] };
-    renderProg(); scrollTo(0, 0);
-  } else if (t === 'zone') {
-    conf = { t, key: id || null, name: id ? zoneName(id) : '', types: id ? typeIds().filter(x => typeDef(x).zones.includes(id)) : [] };
-    renderProg(); scrollTo(0, 0);
-  } else if (act === 'save') saveConf();
-  else if (act === 'cancel') closeConf(false);
-  else if (act === 'delete' || act === 'reset') {
-    if (act === 'delete' && b.textContent === 'Supprimer') { b.textContent = 'Sûr ? Appuie encore'; return; }
-    const part = conf.t === 'type' ? 'types' : 'zones', key = conf.key;
-    if (act === 'delete' && part === 'types' && !typeIds().some(x => x !== key && shown(x))) return void ($('confmsg').textContent = 'Garde au moins une activité.');
-    const keep = part === 'types' ? { fields: typeDef(key).fields, zones: typeDef(key).zones, name: typeName(key) } : { name: zoneName(key) };
-    data.lib[part][key] = act === 'delete' ? { id: key, ...keep, deleted: true, updatedAt: Date.now() } : { id: key, name: keep.name, reset: true, updatedAt: Date.now() };
-    closeConf(true);
-  }
-});
-
 /* ---------- programme tractions ---------- */
 function weekInfo(date) {
   const wk = monday(date), start = monday(data.settings.start);
@@ -219,10 +133,11 @@ function weekInfo(date) {
   const done = Object.entries(data.weeks).filter(([k, v]) => v.validated && k >= start && k < base).length;
   // Date future : on suppose que les semaines d'ici là sont toutes validées.
   const ahead = wk > cur ? Math.max(0, Math.round((parse(wk) - parse(cur > start ? cur : start)) / 6048e5)) : 0;
-  const i = Math.min(done + ahead, PROGRAM.length - 1), row = PROGRAM[i];
+  const i = Math.min(done + ahead, PROGRAM.length - 1), row = progRow(i);
   const load = Math.max(0, row.load - (row.light ? 0 : data.settings.offset || 0));
   return { wk, start, i, row, load, before: wk < start, future: wk > cur };
 }
+const progRow = i => ({ ...PROGRAM[i], ...custom('rows', String(i)) });
 const lastTest = grip => live().find(e => e.type === 'tractions' && e.kind === 'test' && e.grip === grip && e.load != null);
 function heavyText(friday) {
   if (friday === 'Aucune') return 'Pas de séance lourde.';
@@ -253,11 +168,12 @@ function renderWeek() {
   if (!shown('tractions')) {
     const count = new Map();
     for (const e of inWeek) count.set(e.type, (count.get(e.type) || 0) + 1);
-    $('week').innerHTML = `<div class="card"><div class="mut">Cette semaine</div>${[...count].map(([t, n]) => `<div><b>${esc(typeName(t))}</b> : ${n} fois</div>`).join('') || '<div>Aucune séance pour l’instant.</div>'}</div>
-      ${pushCard()}${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : allège ce qui la réveille et fais-la voir si elle persiste.</div>' : ''}`;
+    $('week').innerHTML = `${planCards()}<div class="card"><div class="mut">Cette semaine</div>${[...count].map(([t, n]) => `<div><b>${esc(typeName(t))}</b> : ${n} fois</div>`).join('') || '<div>Aucune séance pour l’instant.</div>'}</div>
+      ${goalCards()}${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : allège ce qui la réveille et fais-la voir si elle persiste.</div>' : ''}`;
     return;
   }
   $('week').innerHTML = `
+    ${planCards()}
     ${askPrev ? `<div class="card">La semaine du ${esc(fr(prev))} était-elle réussie ?<div class="row"><button data-week="${prev}" data-ok="1">Validée</button><button class="ghost" data-week="${prev}" data-ok="0">À répéter</button></div></div>` : ''}
     <div class="card">
       <div class="mut">${w.before ? 'Le programme commence le ' + esc(fr(w.start)) + '. Aperçu :' : 'Cette semaine'}</div>
@@ -267,19 +183,13 @@ function renderWeek() {
       <b>${good} / ${w.row.reps}</b> à la bonne charge${all > good ? ` <span class="mut">(+ ${all - good} plus légères)</span>` : ''}</p>
       <div class="mut">Repère de ce soir : ${marks[day]} · tonnage fait ${Math.round(tonnage)} kg sur ${w.row.reps * (bw + w.load)} kg</div>
     </div>
-    ${pushCard()}
+    ${goalCards()}
     <div class="card"><b>Vendredi</b><div>${esc(heavyText(w.row.friday))}</div></div>
     ${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : arrête la charge lourde et les tractions qui la réveillent. Fais-la voir si elle persiste.</div>' : ''}
     ${w.before ? '' : `<div class="card"><div class="mut">Validée : au moins 90 % des reps à la bonne charge, avec au moins 1 en réserve, et la séance lourde si elle est prévue.</div>
       <button data-week="${w.wk}" data-ok="${validated ? 0 : 1}" class="${validated ? 'ghost' : ''}">${validated ? 'Semaine validée · annuler' : 'Valider cette semaine'}</button></div>`}`;
 }
 $('week').addEventListener('click', ev => {
-  const p = ev.target.closest('button[data-push]');
-  if (p) {
-    const id = newId();
-    data.entries[id] = { id, type: 'pompes', date: today(), createdAt: Date.now(), updatedAt: Date.now(), sets: 1, reps: Number(p.dataset.push), count: Number(p.dataset.push), arm: null, elbow: 0, note: '' };
-    persist(); render(); return sync();
-  }
   const b = ev.target.closest('button[data-week]');
   if (!b) return;
   data.weeks[b.dataset.week] = { validated: b.dataset.ok === '1', updatedAt: Date.now() };
@@ -344,7 +254,7 @@ function draftForm() {
     ? `<label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
       <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
-    : d.ex.map((l, i) => `<div class="ex"><label class="full">Exercice <select data-i="${i}" data-f="name">${opts(l.name)}</select></label>${numberFields(l, i)}</div>`).join('')
+    : d.ex.map((l, i) => `<div class="ex"><label class="full">Exercice <select data-i="${i}" data-f="name">${opts(l.name)}</select></label>${numberFields(l, i, d.cat)}</div>`).join('')
       + `<label>Ajouter un exercice <select data-addline><option value="">Choisir…</option>${exNames(d.cat).map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
       <p class="hint">Kg est le lest par défaut. Une case vide reprend ta dernière valeur pour cet exercice.</p>`;
   return `<h2>${esc(d.key ?? (d.t === 'tpl' ? 'Nouvelle séance type' : 'Nouvel exercice'))} · ${esc(typeName(d.cat))}</h2>
@@ -449,12 +359,12 @@ function buildMoves(t) {
   fillPickers(t);
   drawMoves();
 }
-const numberFields = (m, i) => [['sets', 'Séries'], ['reps', 'Reps'], ['load', 'Kg']].map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')
+const numberFields = (m, i, cat) => [['sets', 'Séries'], ['reps', cat === 'etirements' ? 'Sec./reps' : 'Reps'], ['load', 'Kg']].map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')
   + `<button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button>`;
 function drawMoves() {
   $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
     <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>
-    ${numberFields(m, i)}</div>`).join('');
+    ${numberFields(m, i, moves.kind)}</div>`).join('');
 }
 $('exlist').addEventListener('toggle', ev => { const n = ev.target.dataset.info; if (n) ev.target.open ? openInfo.add(n) : openInfo.delete(n); }, true);
 $('addex').onchange = () => {
@@ -464,12 +374,11 @@ $('addex').onchange = () => {
   if (name) moves.push(newMove(name));
   drawMoves();
 };
-$('templates').onclick = ev => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  for (const l of tplLines(type, b.dataset.tpl)) if (!moves.some(m => m.name === l.name)) moves.push(newMove(l.name, l.sets, l.reps, l.load));
+$('templates').onclick = ev => { const b = ev.target.closest('button'); if (b) loadTemplate(b.dataset.tpl); };
+function loadTemplate(name) {
+  for (const l of tplLines(type, name)) if (!moves.some(m => m.name === l.name)) moves.push(newMove(l.name, l.sets, l.reps, l.load));
   drawMoves();
-};
+}
 $('exlist').oninput = ev => { const d = ev.target.dataset; if (d.f) moves[d.i][d.f] = ev.target.value === '' ? null : Number(ev.target.value); };
 $('exlist').onclick = ev => { const b = ev.target.closest('button[data-rm]'); if (b) { moves.splice(Number(b.dataset.rm), 1); drawMoves(); } };
 
@@ -508,24 +417,28 @@ for (const name of ['input', 'click']) $('zones').addEventListener(name, ev => {
   ev.target.dataset.unset = ''; $('msg').textContent = ''; showScale(ev.target.id);
 });
 function showPlan() {
-  if (type === 'pompes' && $('date').value) {
-    const t = pushTarget($('date').value), done = pushDays().get($('date').value) || 0;
-    return $('plan').textContent = t ? `Objectif du jour : ${t} pompes · déjà fait : ${done} · reste : ${Math.max(0, t - done)}` : 'Hors du défi 2027.';
-  }
-  if (type !== 'tractions' || !$('date').value) return $('plan').textContent = '';
-  const w = weekInfo($('date').value);
+  const date = $('date').value;
+  if (!date) return $('plan').textContent = '';
+  if (type !== 'tractions') return $('plan').textContent = activeGoals().filter(g => g.type === type && goalTarget(g, date)).map(g => goalLine(g, date)).join(' ');
+  const w = weekInfo(date);
   $('plan').textContent = `${w.before ? 'Avant le début · aperçu ' : ''}${w.row.label}${w.future ? ' (si tout est validé d’ici là)' : ''} : ${w.row.reps} reps à +${w.load} kg, ${w.row.grip.toLowerCase()} · vendredi : ${w.row.friday.toLowerCase()}`;
 }
+// Une valeur proposée par l'application est effacée quand on change d'activité ; une valeur tapée reste.
+const propose = (id, v) => { if ($(id).value !== '' && !$(id).dataset.auto) return; $(id).value = v; $(id).dataset.auto = v === '' ? '' : '1'; };
+for (const id of ['duration', 'psets', 'preps']) $(id).addEventListener('input', () => { $(id).dataset.auto = ''; });
 function prefill() {
   showPlan();
   if (editing || !$('date').value) return;
-  if (type === 'pompes') {
+  for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
+  const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));
+  const left = goal ? Math.max(0, goalTarget(goal, date) - goalDone(goal, date)) : 0;
+  if (goal && goal.unit === 'min') propose('duration', left || '');
+  if (type === 'pompes' || (goal && goal.unit === 'reps')) {
     // Une série, de la taille de la dernière saisie, sans dépasser ce qui reste.
-    const left = Math.max(0, pushTarget($('date').value) - (pushDays().get($('date').value) || 0));
-    const last = live().find(e => e.type === 'pompes' && e.reps);
-    $('psets').value = left ? 1 : '';
-    $('preps').value = left ? Math.min(last ? last.reps : left, left) : '';
-    return;
+    const last = live().find(e => e.type === type && e.reps);
+    const reps = goal ? (left ? Math.min(last ? last.reps : left, left) : '') : last ? last.reps : '';
+    propose('psets', reps === '' ? '' : 1);
+    propose('preps', reps);
   }
   if (type !== 'tractions') return;
   const w = weekInfo($('date').value), k = $('kind').value;
@@ -541,6 +454,7 @@ function prefill() {
 function reset() {
   editing = null;
   $('form').reset();
+  for (const id of ['duration', 'psets', 'preps']) $(id).dataset.auto = '';
   $('zones').innerHTML = '';
   moves = [];
   $('date').value = today();
@@ -631,8 +545,7 @@ function drawHistory() {
       groups.get(k).push(e);
     }
     const total = list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + e.sets * e.reps, 0);
-    const push = list.reduce((n, e) => n + pushIn(e), 0), goal = pushTarget(date);
-    return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${push ? ` · ${push}${goal ? '/' + goal : ''} pompes` : ''}</h3>${[...groups].map(([k, g]) => {
+    return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${esc(goalHeader(date))}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
       if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flags(g)}</summary>${g.map(item).join('')}</details>`;
       const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
@@ -713,6 +626,3 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.da
 addEventListener('online', sync);
 addEventListener('offline', () => status('hors ligne'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });
-reset(); render(); fillSettings(); sync();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

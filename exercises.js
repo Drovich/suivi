@@ -51,3 +51,21 @@ const DESCRIPTIONS = {
   'Traction un bras assistée': ['Une main sur la barre, l’autre plus bas sur une sangle ou avec un élastique pour aider : tu tires surtout avec le bras du haut.', 'Peu de répétitions, assistance suffisante pour rester propre. Arrête si le coude ou l’épaule tire.'],
   'Front lever': ['Suspendu à la barre bras tendus, corps à l’horizontale face au plafond. Progression : genoux groupés, groupés avancé, une jambe, puis complet.', 'Tiens 5 à 10 s sur la variante où le dos reste plat. Gaine et serre les fessiers.'],
 };
+
+/* ---------- étirements : grand écart et mobilité d'épaule ---------- */
+// Pour ces exercices, la deuxième case est une tenue en secondes (ou des répétitions pour les mouvements).
+const TENUE = '2 fois 45 s par côté, respiration lente, sans à-coups. Une tension nette mais jamais de douleur vive.';
+EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Grenouille', 'Écart assis', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur'];
+TEMPLATES.etirements = {
+  'Grand écart': [['Fente basse', 2, 45], ['Demi grand écart', 2, 45], ['Grenouille', 2, 45], ['Écart assis', 2, 45]],
+  'Épaules': [['Passage d’épaules', 2, 10], ['Ouverture au mur', 2, 45], ['Anges au mur', 2, 10]],
+};
+Object.assign(DESCRIPTIONS, {
+  'Fente basse': ['Un genou au sol, l’autre pied devant. Serre la fesse arrière, rentre le bassin, puis avance doucement : l’étirement est sur le devant de la hanche arrière.', TENUE + ' Ne cambre pas. Coussin sous le genou si besoin.'],
+  'Demi grand écart': ['Depuis la fente, recule les fesses et tends la jambe avant, talon au sol, pointe de pied vers le ciel. Penche le buste dos droit : l’étirement est à l’arrière de la cuisse.', TENUE + ' Mains sur des blocs ou une chaise au début.'],
+  'Grenouille': ['À quatre pattes sur les avant-bras, écarte les genoux, tibias parallèles, pieds en dehors. Recule doucement le bassin : l’étirement est à l’intérieur des cuisses.', TENUE + ' Sur un tapis, progresse très lentement.'],
+  'Écart assis': ['Assis jambes tendues et ouvertes, genoux et orteils vers le plafond. Bascule le bassin vers l’avant, dos long, et avance les mains devant toi.', TENUE + ' Assieds-toi sur un coussin si le dos s’arrondit.'],
+  'Passage d’épaules': ['Debout, un bâton ou un élastique tenu très large : passe-le bras tendus de devant les cuisses jusque derrière le dos, puis reviens.', '2 fois 10 répétitions lentes. Resserre la prise seulement quand le mouvement est facile. Arrête si l’épaule pince.'],
+  'Ouverture au mur': ['Avant-bras contre un mur ou un cadre de porte, coude à hauteur d’épaule : tourne le buste à l’opposé pour ouvrir la poitrine et l’avant de l’épaule.', TENUE + ' Après la table, reste très doux si l’épaule ou le coude sont sensibles.'],
+  'Anges au mur': ['Dos, tête et bas du dos contre le mur, bras en chandelier : fais glisser les bras vers le haut puis redescends sans décoller.', '2 fois 10 répétitions lentes, sans cambrer. Ne force pas l’amplitude.'],
+});

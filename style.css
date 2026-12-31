@@ -69,3 +69,8 @@ input[type=range].unset::-moz-range-thumb{background:var(--card);border:3px dash
 svg{width:100%;height:auto;display:block}
 svg text{fill:var(--mut);font-size:11px}
 .card>.item:first-child{border-top:0}
+.ok{color:var(--acc);font-weight:700;white-space:nowrap}
+.line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px;border-top:1px solid var(--line)}
+.line.on{color:var(--acc);font-weight:700}
+button.line{width:100%;background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--fg);padding:11px 0;text-align:left;font-weight:400}
+button.line.on{color:var(--acc);font-weight:700}
