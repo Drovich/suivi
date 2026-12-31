@@ -59,7 +59,9 @@
 </section>
 <section id="tab-week" hidden><div id="week"></div></section>
 <section id="tab-log" hidden>
-  <div id="chartbox"><h2 id="charttitle">Avant-bras au réveil</h2><div id="chart"></div></div>
+  <div id="measurebox"></div>
+  <h2>Courbes</h2><div class="chips" id="ranges"></div><div id="chart"></div>
+  <details id="curvepick"><summary>Choisir les courbes</summary><div id="picks"></div></details>
   <div id="testsbox"><h2>Tests max (kg de lest)</h2><div id="tests"></div></div>
   <h2>Historique</h2><div id="history"></div>
 </section>
@@ -81,7 +83,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.13.0</p>
+  <p class="hint">Version 0.14.0</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Sauvegarde</h2>
   <button type="button" id="export" class="ghost">Exporter un fichier</button>
@@ -98,6 +100,7 @@
 <script src="program.js"></script>
 <script src="exercises.js"></script>
 <script src="app.js"></script>
+<script src="courbes.js"></script>
 <script src="plan.js"></script>
 </body>
 </html>

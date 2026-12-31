@@ -74,3 +74,7 @@ svg text{fill:var(--mut);font-size:11px}
 .line.on{color:var(--acc);font-weight:700}
 button.line{width:100%;background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--fg);padding:11px 0;text-align:left;font-weight:400}
 button.line.on{color:var(--acc);font-weight:700}
+.curve svg{margin-top:6px}
+button.small{padding:2px 8px;font-size:12px;margin-left:8px}
+#curvepick{margin-top:12px}
+#curvepick>div>p{margin:14px 0 0}

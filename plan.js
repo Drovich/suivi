@@ -133,10 +133,13 @@ function renderProg() {
   const row = (t, id, name, sub) => `<div class="item"><div><b>${esc(name)}</b><br><span class="mut">${esc(sub)}</span></div><button type="button" class="ghost" data-conf="${t}" data-id="${esc(id)}">Modifier</button></div>`;
   const goals = goalIds().map(goalDef).map(g => row('goal', g.id, g.name, (g.off ? 'en pause · ' : !shown(g.type) ? 'activité masquée · ' : '') + goalSummary(g))).join('');
   const plan = DAYS.map((d, i) => row('day', String(i), d, planItems(i).map(x => typeName(x.type)).join(', ') || 'repos')).join('');
+  const metrics = metricIds().map(metricDef).map(m => row('metric', m.id, m.name, (m.off ? 'masquée · ' : '') + (m.unit || 'sans unité'))).join('');
   $('prog').innerHTML = `<h2>Objectifs</h2><div class="card">${goals}</div>
     <button type="button" class="ghost wide" data-conf="goal">＋ Nouvel objectif</button>
     <h2>Semaine type</h2><div class="card">${plan}</div>
     ${custom('plan', 'week') ? '<button type="button" class="ghost wide" data-act="resetplan">Revenir à la semaine d’origine</button>' : ''}
+    <h2>Mesures</h2><div class="card">${metrics}</div>
+    <button type="button" class="ghost wide" data-conf="metric">＋ Nouvelle mesure</button>
     <h2>Activités</h2><div class="card">${typeIds().map(id => row('type', id, typeName(id), (shown(id) ? '' : 'masquée · ') + (typeDef(id).zones.map(zoneShort).join(', ') || 'aucune douleur suivie'))).join('')}</div>
     <button type="button" class="ghost wide" data-conf="type">＋ Nouvelle activité</button>
     <h2>Douleurs suivies</h2><div class="card">${zoneIds().map(id => row('zone', id, zoneName(id), typeIds().filter(t => shown(t) && typeDef(t).zones.includes(id)).map(typeName).join(', ') || 'suivie nulle part')).join('')}</div>
@@ -182,6 +185,23 @@ function rowForm() {
     <div class="checks"><label><input type="checkbox" data-c="shift" ${c.shift ? 'checked' : ''}> Appliquer le même écart de lest à toutes les semaines suivantes (hors légères)</label></div>
     ${buttons(!!custom('rows', String(c.i)), false)}`;
 }
+function metricForm() {
+  const c = conf;
+  return `<h2>${esc(c.key ? metricDef(c.key).name : 'Nouvelle mesure')}</h2>
+    ${field('name', 'Nom', c.name, 'maxlength="40"')}${field('unit', 'Unité (cm, kg, secondes…)', c.unit, 'maxlength="15"')}
+    <label>On progresse quand la valeur <select data-c="better">${options([['high', 'monte'], ['low', 'descend'], ['', 'peu importe']], c.better)}</select></label>
+    <div class="checks"><label><input type="checkbox" data-c="on" ${c.on ? 'checked' : ''}> Proposée dans Suivi</label></div>
+    ${buttons(!!METRICS0[c.key] && !!custom('metrics', c.key), !!c.key && !METRICS0[c.key])}`;
+}
+function saveMetric() {
+  const c = conf, name = c.name.trim();
+  if (!name) return void ($('confmsg').textContent = 'Donne un nom.');
+  const id = c.key || 'metric_' + newId();
+  data.lib.metrics[id] = { id, name, unit: c.unit.trim(), better: c.better, off: !c.on, help: METRICS0[id]?.help || '', updatedAt: Date.now() };
+  // Une nouvelle mesure apparaît tout de suite dans les courbes.
+  if (!c.key) data.lib.plan.charts = { id: 'charts', list: [...curveList(), 'metric:' + id], updatedAt: Date.now() };
+  closeConf(true);
+}
 function renderRows() {
   const current = weekInfo(today()).i, changed = Object.values(data.lib.rows).some(v => !v.reset);
   $('rows').innerHTML = PROGRAM.map((_, i) => {
@@ -193,6 +213,7 @@ function confForm() {
   if (conf.t === 'goal') return goalForm();
   if (conf.t === 'day') return dayForm();
   if (conf.t === 'row') return rowForm();
+  if (conf.t === 'metric') return metricForm();
   const c = conf, isType = c.t === 'type', builtin = !!(isType ? TYPE_DEFS : ZONES0)[c.key];
   const body = isType
     ? `<div class="checks"><label><input type="checkbox" data-c="show" ${c.show ? 'checked' : ''}> Proposée dans Séance</label></div>
@@ -250,6 +271,7 @@ function saveConf() {
   if (conf.t === 'goal') return saveGoal();
   if (conf.t === 'day') return saveDay();
   if (conf.t === 'row') return saveRow();
+  if (conf.t === 'metric') return saveMetric();
   const c = conf, isType = c.t === 'type', name = c.name.trim(), now = Date.now();
   const fail = t => { $('confmsg').textContent = t; };
   if (!name) return fail('Donne un nom.');
@@ -306,6 +328,10 @@ $('prog').addEventListener('click', ev => {
     const g = id ? goalDef(id) : { name: '', type: typeIds().find(x => shown(x) && typeDef(x).fields.includes('duration')), unit: 'min', period: 'day', perWeek: 7, first: 5, step: 1, every: 'week', max: null, start: today(), end: null };
     conf = { ...g, t, key: id || null, on: !g.off };
     renderProg(); scrollTo(0, 0);
+  } else if (t === 'metric') {
+    const m = id ? metricDef(id) : { name: '', unit: '', better: 'high' };
+    conf = { t, key: id || null, name: m.name, unit: m.unit, better: m.better, on: !m.off };
+    renderProg(); scrollTo(0, 0);
   } else if (t === 'day') {
     conf = { t, day: Number(id), items: planItems(Number(id)).map(x => ({ ...x })) };
     renderProg(); scrollTo(0, 0);
@@ -320,8 +346,8 @@ $('prog').addEventListener('click', ev => {
   else if (act === 'cancel') closeConf(false);
   else if (act === 'delete' || act === 'reset') {
     if (act === 'delete' && b.textContent === 'Supprimer') { b.textContent = 'Sûr ? Appuie encore'; return; }
-    if (conf.t === 'row' || conf.t === 'goal') {
-      const part = conf.t === 'row' ? 'rows' : 'goals', key = conf.t === 'row' ? String(conf.i) : conf.key;
+    if (['row', 'goal', 'metric'].includes(conf.t)) {
+      const part = { row: 'rows', goal: 'goals', metric: 'metrics' }[conf.t], key = conf.t === 'row' ? String(conf.i) : conf.key;
       data.lib[part][key] = act === 'delete' ? { id: key, name: conf.name, deleted: true, updatedAt: Date.now() } : { id: key, reset: true, updatedAt: Date.now() };
       return closeConf(true);
     }

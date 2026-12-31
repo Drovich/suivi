@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node saisie-synchro.js && node pompes-douleurs.js && node exercices.js && node activites.js && node objectifs-courbes.js"
+  },
+  "devDependencies": { "playwright": "^1.50.0" }
+}

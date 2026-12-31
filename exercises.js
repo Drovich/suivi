@@ -55,9 +55,10 @@ const DESCRIPTIONS = {
 /* ---------- étirements : grand écart et mobilité d'épaule ---------- */
 // Pour ces exercices, la deuxième case est une tenue en secondes (ou des répétitions pour les mouvements).
 const TENUE = '2 fois 45 s par côté, respiration lente, sans à-coups. Une tension nette mais jamais de douleur vive.';
-EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Grenouille', 'Écart assis', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur'];
+EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur'];
 TEMPLATES.etirements = {
-  'Grand écart': [['Fente basse', 2, 45], ['Demi grand écart', 2, 45], ['Grenouille', 2, 45], ['Écart assis', 2, 45]],
+  'Écart avant-arrière': [['Fente basse', 2, 45], ['Demi grand écart', 2, 45], ['Écart avant-arrière soutenu', 2, 30]],
+  'Écart facial': [['Fente latérale', 2, 8], ['Grenouille', 2, 45], ['Écart assis', 2, 45]],
   'Épaules': [['Passage d’épaules', 2, 10], ['Ouverture au mur', 2, 45], ['Anges au mur', 2, 10]],
 };
 Object.assign(DESCRIPTIONS, {
@@ -65,6 +66,8 @@ Object.assign(DESCRIPTIONS, {
   'Demi grand écart': ['Depuis la fente, recule les fesses et tends la jambe avant, talon au sol, pointe de pied vers le ciel. Penche le buste dos droit : l’étirement est à l’arrière de la cuisse.', TENUE + ' Mains sur des blocs ou une chaise au début.'],
   'Grenouille': ['À quatre pattes sur les avant-bras, écarte les genoux, tibias parallèles, pieds en dehors. Recule doucement le bassin : l’étirement est à l’intérieur des cuisses.', TENUE + ' Sur un tapis, progresse très lentement.'],
   'Écart assis': ['Assis jambes tendues et ouvertes, genoux et orteils vers le plafond. Bascule le bassin vers l’avant, dos long, et avance les mains devant toi.', TENUE + ' Assieds-toi sur un coussin si le dos s’arrondit.'],
+  'Écart avant-arrière soutenu': ['Les mains sur deux chaises ou des blocs, glisse le pied avant vers l’avant et le genou arrière vers l’arrière, bassin de face. Descends seulement tant que tu contrôles et que tu peux remonter seul.', '2 fois 30 s par côté, après les deux étirements précédents. Jamais à froid, sans rebond.'],
+  'Fente latérale': ['Debout jambes très écartées, plie un genou et descends vers ce côté, l’autre jambe tendue. Passe d’un côté à l’autre lentement : c’est l’échauffement actif de l’écart facial.', '2 fois 8 passages lents. Tiens un support au début, talon de la jambe pliée au sol.'],
   'Passage d’épaules': ['Debout, un bâton ou un élastique tenu très large : passe-le bras tendus de devant les cuisses jusque derrière le dos, puis reviens.', '2 fois 10 répétitions lentes. Resserre la prise seulement quand le mouvement est facile. Arrête si l’épaule pince.'],
   'Ouverture au mur': ['Avant-bras contre un mur ou un cadre de porte, coude à hauteur d’épaule : tourne le buste à l’opposé pour ouvrir la poitrine et l’avant de l’épaule.', TENUE + ' Après la table, reste très doux si l’épaule ou le coude sont sensibles.'],
   'Anges au mur': ['Dos, tête et bas du dos contre le mur, bras en chandelier : fais glisser les bras vers le haut puis redescends sans décoller.', '2 fois 10 répétitions lentes, sans cambrer. Ne force pas l’amplitude.'],

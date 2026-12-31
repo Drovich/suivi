@@ -14,7 +14,7 @@ const score = v => String(Math.round(v * 10) / 10).replace('.', ',') + '/10';
 const painText = v => typeof v === 'string' ? (v === 'gene' ? 'gêne' : v === 'douleur' ? 'douleur' : '') : v > 0 ? score(v) : '';
 const flagged = (list, f) => list.some(e => level(e[f]) >= 2);
 
-const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {}, goals: {}, plan: {}, rows: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
+const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {}, goals: {}, plan: {}, rows: {}, metrics: {}, values: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
 // Fusion : pour chaque élément, la modification la plus récente gagne.
 function merge(a, b) {
   const out = empty();
@@ -512,19 +512,9 @@ function describe(e) {
 }
 const flags = g => zoneKeys().filter(z => z !== 'arm' && flagged(g, z)).map(z => ` · <span class="warn">${esc(zoneShort(z))} signalé</span>`).join('');
 function renderLog() {
-  $('chartbox').hidden = !shown('reveil');
   $('testsbox').hidden = !shown('tractions');
-  $('charttitle').textContent = zoneName('arm') + ' au réveil';
-  const pts = live().filter(e => e.type === 'reveil' && e.arm != null).slice(0, 56).reverse();
-  if (!pts.length) $('chart').innerHTML = '<p class="mut">Ajoute une entrée « Réveil » pour voir la courbe.</p>';
-  else {
-    const x = i => 28 + (pts.length === 1 ? 145 : i * 290 / (pts.length - 1)), y = v => 110 - v * 10;
-    $('chart').innerHTML = `<svg viewBox="0 0 330 130" role="img" aria-label="Note d’avant-bras au réveil">
-      ${[0, 3, 5, 10].map(v => `<line x1="24" x2="322" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 3 ? 'stroke-dasharray="4 3"' : ''}/><text x="4" y="${y(v) + 4}">${v}</text>`).join('')}
-      <polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${pts.map((p, i) => x(i) + ',' + y(p.arm)).join(' ')}"/>
-      ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.arm)}" r="3" fill="var(--acc)"/>`).join('')}
-      <text x="28" y="126">${esc(fr(pts[0].date))}</text><text x="322" y="126" text-anchor="end">${esc(fr(pts[pts.length - 1].date))}</text></svg>`;
-  }
+  renderMeasures();
+  renderCurves();
   const done = live().filter(e => e.type === 'tractions' && e.kind === 'test').reverse();
   $('tests').innerHTML = (done.length ? `<table><tr><th>Date</th><th>Prise</th><th>Max</th></tr>${done.map(e => `<tr><td>${esc(fr(e.date))}</td><td>${esc(e.grip)}</td><td>+${esc(e.load)}</td></tr>`).join('')}</table>` : '<p class="mut">Aucun test pour l’instant.</p>')
     + `<p class="mut">Attendu pour viser +50 (départ supposé +28) :</p><table><tr><th>Période 2027</th><th>Pronation</th><th>Neutre</th><th>Large</th></tr>${EXPECTED.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
