@@ -20,6 +20,7 @@ button.ghost{background:transparent;color:var(--acc)}
 #go,#setdone{width:100%;margin-top:12px}
 #setrest:empty,#setlist:empty{display:none}
 #setundo{margin-left:0}
+#tension:empty{display:none}
 #chrono{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--card);border-top:2px solid var(--acc)}
 #chrono span{flex:1;min-width:0;font-weight:700;font-variant-numeric:tabular-nums}
 #chrono button{padding:8px 12px;font-size:14px}

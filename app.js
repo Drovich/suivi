@@ -371,9 +371,21 @@ function buildMoves(t) {
   fillPickers(t);
   drawMoves();
 }
+// Secondes sous tension d'une liste d'exercices. L'unité notée à l'enregistrement (u) prime sur le réglage actuel.
+const tension = (lines, cat) => (lines || []).reduce((total, l) => {
+  const per = (l.u || exCols(cat, l.name).count) === 's' ? 1 : TEMPO[l.name] || 0;
+  return total + (l.sets ?? 1) * (l.reps || 0) * per * (PAR_COTE.includes(l.name) ? 2 : 1);
+}, 0);
+const span = sec => sec < 90 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
+const tensionText = (sec, cat) => sec ? `${cat === 'etirements' ? 'Étirement effectif' : 'Sous tension'} : ~${span(sec)}` : '';
+function drawTension() {
+  $('tension').textContent = tensionText(tension(moves, type), type);
+  if (type === 'etirements') prefill();
+}
 const numberFields = (m, i, cat) => { const c = exCols(cat, m.name); return [c.sets && ['sets', 'Séries'], c.count && ['reps', c.count === 's' ? 'Secondes' : 'Reps'], c.load && ['load', 'Kg']].filter(Boolean).map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(m[f])}"></label>`).join('')
   + `<button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button>`; };
 function drawMoves() {
+  queueMicrotask(drawTension); // une fois la liste à jour
   $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
     <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>
     ${numberFields(m, i, moves.kind)}</div>`).join('');
@@ -391,7 +403,7 @@ function loadTemplate(name) {
   for (const l of tplLines(type, name)) if (!moves.some(m => m.name === l.name)) moves.push(newMove(l.name, l.sets, l.reps, l.load));
   drawMoves();
 }
-$('exlist').oninput = ev => { const d = ev.target.dataset; if (d.f) moves[d.i][d.f] = ev.target.value === '' ? null : Number(ev.target.value); };
+$('exlist').oninput = ev => { const d = ev.target.dataset; if (d.f) { moves[d.i][d.f] = ev.target.value === '' ? null : Number(ev.target.value); drawTension(); } };
 $('exlist').onclick = ev => { const b = ev.target.closest('button[data-rm]'); if (b) { moves.splice(Number(b.dataset.rm), 1); drawMoves(); } };
 
 function syncKind() {
@@ -445,6 +457,8 @@ function prefill() {
   const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));
   const left = goal ? Math.max(0, goalTarget(goal, date) - goalDone(goal, date)) : 0;
   if (goal && goal.unit === 'min') propose('duration', left || '');
+  const held = type === 'etirements' ? tension(moves, type) : 0;
+  if (held) propose('duration', Math.max(1, Math.round(held / 60)));
   const c = chronoHere();
   if (c && c.end && minutes(c) <= TROP) propose('duration', minutes(c));
   else if (c && c.end) propose('duration', '');
@@ -588,7 +602,7 @@ $('form').onsubmit = ev => {
     const fields = typeDef(type).fields;
     for (const f of ['duration', 'effort', 'distance']) if (fields.includes(f)) e[f] = num(f);
     if (fields.includes('reps')) Object.assign(e, { sets: num('psets'), reps: num('preps') });
-    if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load }));
+    if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load, u: exCols(type, m.name).count }));
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
   }
@@ -621,6 +635,8 @@ function describe(e) {
   const gaps = (e.series || []).slice(1).map((s, i) => s.t - e.series[i].t).filter(g => g < REPOS_MAX).sort((a, b) => a - b);
   if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
+  const held = tension(e.ex, e.type);
+  if (held) p.push(`${e.type === 'etirements' ? 'effectif' : 'sous tension'} ~${span(held)}`);
   if (e.distance != null) p.push(e.distance + ' km');
   if (e.effort != null) p.push('intensité ' + e.effort + '/10');
   if (e.tags && e.tags.length) p.push(e.tags.join(', ').toLowerCase());
