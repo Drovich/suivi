@@ -54,7 +54,7 @@
     <p id="tension" class="hint"></p>
     <label>Ajouter un exercice <select id="addex"></select></label>
   </div>
-  <div id="detail"></div>
+  <div id="seancedetail"></div>
   <div id="climb" class="block row">
     <label>Blocs avant douleur 5/10 <input type="number" id="before5" min="0" max="200" inputmode="numeric"></label>
     <label>Retour à 2/10 (min) <input type="number" id="back2" min="0" max="600" inputmode="numeric"></label>
@@ -66,7 +66,7 @@
   </div>
   <div id="zones"></div>
   <label>Ressenti <textarea id="note" rows="3"></textarea></label>
-  <button type="submit" id="save">Enregistrer</button>
+  <div class="actions"><button type="submit" id="save">Enregistrer</button><button type="button" id="drop" class="ghost" hidden>Annuler la séance</button></div>
   <button type="button" id="cancel" class="ghost" hidden>Annuler la modification</button>
   <p id="msg" role="status"></p>
 </form>
@@ -97,7 +97,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.25.0</p>
+  <p class="hint">Version 0.25.1</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Sauvegarde</h2>
   <button type="button" id="export" class="ghost">Exporter un fichier</button>

@@ -121,3 +121,6 @@ table.sets td:first-child,table.sets th:first-child{width:44px}
 table.sets td:last-child,table.sets th:last-child{width:52px}
 table.sets input{margin:0;padding:7px 6px}
 table.sets button{padding:6px 8px;font-size:12px}
+.actions{display:flex;gap:8px;align-items:stretch;margin-top:14px}
+.actions #save{flex:1;min-width:0;margin-top:0}
+#drop{flex:none;max-width:42%;padding:6px 10px;font-size:13px}

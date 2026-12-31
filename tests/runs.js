@@ -28,15 +28,15 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // changer de lest remet le compte à zéro, revenir le retrouve
  await q.fill('#load','3');assert.equal(await q.inputValue('#sets'),'');await q.fill('#load','2');
  // détail dépliable : totaux, correction d'une série, suppression
- await q.click('#detail summary');
- assert((await q.textContent('#detail summary')).includes('sous tension 0:28'));assert((await q.textContent('#detail summary')).includes('repos 2:10'));
- const cell=(i,f)=>`#detail input[data-i="${i}"][data-f="${f}"]`;
+ await q.click('#seancedetail summary');
+ assert((await q.textContent('#seancedetail summary')).includes('sous tension 0:28'));assert((await q.textContent('#seancedetail summary')).includes('repos 2:10'));
+ const cell=(i,f)=>`#seancedetail input[data-i="${i}"][data-f="${f}"]`;
  assert.equal(await q.inputValue(cell(0,'p')),'4');assert.equal(await q.inputValue(cell(1,'w')),'130');
  await q.fill(cell(1,'w'),'90');await q.press(cell(1,'w'),'Enter');await wait(1);
- assert((await q.textContent('#detail summary')).includes('repos 1:30'));assert.equal((await all()).length,1,'Entrée n’enregistre pas la séance');
+ assert((await q.textContent('#seancedetail summary')).includes('repos 1:30'));assert.equal((await all()).length,1,'Entrée n’enregistre pas la séance');
  await q.fill(cell(0,'r'),'3');await q.click(cell(0,'p'));await wait(1);
  assert.equal((await all())[0].count,7);assert(await q.locator(cell(0,'p')).evaluate(x=>x===document.activeElement),'la case suivante garde le curseur');
- await q.locator('#detail [data-rmset]').nth(1).click();await q.locator('#detail [data-rmset]').nth(1).click();await wait(1);
+ await q.locator('#seancedetail [data-rmset]').nth(1).click();await q.locator('#seancedetail [data-rmset]').nth(1).click();await wait(1);
  assert.equal((await all())[0].series.length,1);assert.equal(await q.inputValue('#sets'),'1');
  await tap('main','done');await wait(1);assert.equal((await all())[0].series.length,2);
  await q.screenshot({path:'/tmp/t/det1.png',fullPage:true});
@@ -68,7 +68,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('[data-tab=add]');await q.click('[data-type=bloc]');assert.equal(await q.textContent('.run[data-k="main"] [data-run=done]'),'✓ Bloc fait');assert(!(await q.isVisible('#setsec')));
  await tap('main','go');await wait(40);await tap('main','done');await wait(120);await tap('main','go');await wait(30);await tap('main','done');
  assert((await q.textContent('.run[data-k="main"] [data-sets]')).includes('Blocs : 2'));
- await q.click('#detail summary');const sum=await q.textContent('#detail summary');assert(sum.includes('en bloc 1:10')&&sum.includes('repos 2:00'),sum);
+ await q.click('#seancedetail summary');const sum=await q.textContent('#seancedetail summary');assert(sum.includes('en bloc 1:10')&&sum.includes('repos 2:00'),sum);
  await q.click('#save');await q.click('[data-tab=log]');assert((await q.textContent('#history')).includes('2 blocs'));
  // séance saisie d'un coup : le détail est reconstitué, puis corrigeable
  await q.click('[data-tab=add]');await q.click('[data-type=pompes]');await q.fill('#psets','3');await q.fill('#preps','10');await q.click('#save');await q.click('[data-tab=log]');

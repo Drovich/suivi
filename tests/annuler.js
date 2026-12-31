@@ -1,0 +1,40 @@
+const { chromium } = require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
+const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
+const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
+(async()=>{
+ // un identifiant en double dans la page fait écrire au mauvais endroit
+ const ids=fs.readFileSync(path.join(dir,'index.html'),'utf8').match(/ id="[^"$]*"/g);
+ assert.deepEqual(ids.filter((v,i)=>ids.indexOf(v)!==i),[]);
+ await new Promise(r=>srv.listen(8770,r));
+ const br=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
+ let remote=null,sha=0;
+ const errors=[],ctx=await br.newContext({viewport:{width:390,height:844},serviceWorkers:'block',colorScheme:'dark',locale:'fr-FR'});
+ await ctx.route('https://api.github.com/**',async route=>{const r=route.request();const h={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,PUT'};
+  if(r.method()==='OPTIONS')return route.fulfill({status:204,headers:h});
+  if(r.method()==='GET')return remote?route.fulfill({status:200,headers:h,contentType:'application/json',body:JSON.stringify({sha:'s'+sha,content:Buffer.from(remote).toString('base64')})}):route.fulfill({status:404,headers:h,body:'{}'});
+  remote=Buffer.from(JSON.parse(r.postData()).content,'base64').toString();sha++;route.fulfill({status:200,headers:h,body:'{}'});});
+ const q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));q.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))errors.push(m.text())});
+ let now=new Date('2027-01-12T19:00:00').getTime();
+ const wait=async s=>{now+=s*1000;await q.clock.setFixedTime(now);await q.waitForTimeout(700);};
+ const all=()=>q.evaluate(()=>Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>localStorage.getItem(k).includes('"entries"')))).entries).filter(e=>!e.deleted));
+ await wait(0);await q.goto('http://localhost:8770/');
+ await q.click('[data-tab=set]');await q.fill('#owner','moi');await q.fill('#token','tok');await q.click('#connect');
+ await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));await q.click('[data-tab=add]');
+ assert(!(await q.isVisible('#drop')),'rien à annuler');
+ await q.fill('#sets','5');await q.fill('#reps','4');await q.fill('#load','2');await q.click('.run[data-k="main"] [data-run=done]');
+ await wait(30);await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));await wait(30);
+ assert(await q.isVisible('#seancedetail summary'),'le détail reste après la synchro');
+ await q.click('#seancedetail summary');await q.click('.run[data-k="main"] [data-run=done]');await wait(5);
+ assert.equal(await q.locator('#seancedetail input[data-f=r]').count(),2);
+ await q.screenshot({path:'/tmp/t/ann.png',fullPage:true});
+ await q.click('#drop');assert.equal(await q.textContent('#drop'),'Effacer 2 séries ?');assert.equal((await all()).length,1);
+ await wait(5);await q.click('#drop');await wait(1);
+ assert.equal((await all()).length,0);assert.equal(await q.inputValue('#sets'),'');assert(!(await q.isVisible('#seancedetail summary')));
+ await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));
+ assert(Object.values(JSON.parse(remote).entries).every(e=>e.deleted),'la suppression est synchronisée');
+ // abandonner une saisie et son chrono
+ await q.click('[data-type=bloc]');await q.click('#go');await wait(60);assert(await q.isVisible('#drop'));
+ await q.click('#drop');await q.click('#drop');await wait(1);assert(!(await q.isVisible('#chrono')));assert.equal((await all()).length,0);
+ assert.deepEqual(errors,[]);console.log('OK annuler');await br.close();srv.close();
+})().catch(e=>{console.error(e);process.exit(1)});

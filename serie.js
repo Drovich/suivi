@@ -41,7 +41,7 @@ const runHtml = k => `<div class="run" data-k="${k}">
   <p class="live" data-live></p><p class="hint" data-sets></p>
   <button type="button" class="ghost small" data-run="undo" hidden>Retirer la dernière série</button></div>`;
 function drawRuns() {
-  drawDetail();
+  drawDetail(); drawDrop();
   const main = !editing && hasMain();
   $('serie').hidden = !main;
   const bloc = type === 'bloc', one = document.querySelector('.run[data-k="main"]');
@@ -182,8 +182,8 @@ function detailHtml(e, where) {
 let shownDetail = '';
 function drawDetail() {
   const html = detailHtml(editing ? data.entries[editing] : current(), 'f');
-  if (html === shownDetail || $('detail').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-  $('detail').innerHTML = shownDetail = html;
+  if (html === shownDetail || $('seancedetail').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  $('seancedetail').innerHTML = shownDetail = html;
 }
 function editSet(id, key, i, field, value) {
   const e = structuredClone(data.entries[id]), main = key === 'main', x = listsOf(e).find(l => String(l.key) === String(key));
@@ -219,7 +219,7 @@ function editSet(id, key, i, field, value) {
 // Redessine sans faire perdre la case dans laquelle on est.
 function refreshDetails() {
   const at = document.activeElement, d = at?.dataset?.set ? at.dataset : null;
-  const again = d && `${at.closest('#history') ? '#history' : '#detail'} input[data-set="${d.set}"][data-l="${d.l}"][data-i="${d.i}"][data-f="${d.f}"]`;
+  const again = d && `${at.closest('#history') ? '#history' : '#seancedetail'} input[data-set="${d.set}"][data-l="${d.l}"][data-i="${d.i}"][data-f="${d.f}"]`;
   if (d) at.blur();
   shownDetail = ''; drawDetail(); drawHistory(); drawRuns();
   if (again) document.querySelector(again)?.focus();
@@ -239,6 +239,28 @@ document.addEventListener('click', ev => {
 // Entrée dans une case du détail ne doit pas enregistrer toute la séance.
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset?.set) { ev.preventDefault(); ev.target.blur(); } });
 document.addEventListener('toggle', ev => { if (ev.target.classList?.contains('detail')) ev.target.open ? open.add(ev.target.dataset.k) : open.delete(ev.target.dataset.k); }, true);
+/* ---------- annuler la séance en cours ---------- */
+let asking = 0; // délai pendant lequel un second appui confirme
+function drawDrop() {
+  $('drop').hidden = !!editing || !(current() || chrono()?.type === type || dirty);
+  if (!asking) $('drop').textContent = 'Annuler la séance';
+}
+$('drop').onclick = () => {
+  const e = current();
+  if (!asking) {
+    const n = e ? listsOf(e).reduce((total, x) => total + x.list.length, 0) : 0;
+    asking = setTimeout(() => { asking = 0; drawDrop(); }, 4000);
+    $('drop').textContent = n ? `Effacer ${n} série${n > 1 ? 's' : ''} ?` : 'Tout effacer ?';
+    return;
+  }
+  clearTimeout(asking); asking = 0;
+  if (e) { data.entries[e.id] = { ...e, deleted: true, note: '', updatedAt: Date.now() }; keep(ENCOURS, type, null); persist(); }
+  for (const key in stored(DEBUT)) if (key.startsWith(type + '|')) keep(DEBUT, key, null);
+  if (chrono()?.type === type) setChrono(null);
+  reset(); render(); sync();
+  $('msg').textContent = 'Séance annulée.';
+  setTimeout(() => $('msg').textContent = '', 2500);
+};
 $('form').addEventListener('click', ev => { const b = ev.target.closest('[data-run]'); if (b) tapRun(b.closest('.run'), b.dataset.run); });
 $('form').addEventListener('input', () => drawRuns());
 setInterval(() => { if (!$('tab-add').hidden) drawRuns(); }, 500);
