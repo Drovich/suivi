@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node saisie-synchro.js && node pompes-douleurs.js && node exercices.js && node activites.js && node objectifs-courbes.js && node retour.js && node cases.js && node chrono.js && node series.js && node tension.js"
+    "test": "node saisie-synchro.js && node pompes-douleurs.js && node exercices.js && node activites.js && node objectifs-courbes.js && node retour.js && node cases.js && node chrono.js && node series.js && node tension.js && node runs.js"
   },
   "devDependencies": { "playwright": "^1.50.0" }
 }

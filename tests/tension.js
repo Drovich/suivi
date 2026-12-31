@@ -25,8 +25,8 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.fill('#exlist input[data-f=sets]','3');await q.fill('#exlist input[data-f=reps]','20');await q.fill('#exlist input[data-f=p]','1');
  await q.waitForFunction(()=>document.querySelector('#tension').textContent.includes('60 s'));
  await q.click('[data-type=pompes]');assert.equal(await q.inputValue('#setsec'),'2.5');
- await q.fill('#preps','10');await q.fill('#setsec','1');await q.click('#setdone');
- await q.clock.setFixedTime(new Date('2027-01-07T19:01:00'));await q.click('#setdone');
+ await q.fill('#preps','10');await q.fill('#setsec','1');await q.click('#serie [data-run=done]');
+ await q.clock.setFixedTime(new Date('2027-01-07T19:01:00'));await q.click('#serie [data-run=done]');
  await q.click('[data-tab=log]');assert((await q.textContent('#history')).includes('repos ~0:50'));
  assert.deepEqual(errors,[]);console.log('OK tension');await br.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});

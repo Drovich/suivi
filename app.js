@@ -155,9 +155,9 @@ function renderWeek() {
   const end = parse(w.wk); end.setDate(end.getDate() + 6);
   const inWeek = live().filter(e => e.date >= w.wk && e.date <= iso(end));
   const vol = inWeek.filter(e => e.type === 'tractions' && e.kind === 'volume');
-  const good = vol.filter(e => e.load >= w.load).reduce((s, e) => s + e.sets * e.reps, 0);
-  const all = vol.reduce((s, e) => s + e.sets * e.reps, 0);
-  const tonnage = vol.reduce((s, e) => s + e.sets * e.reps * (bw + e.load), 0);
+  const good = vol.filter(e => e.load >= w.load).reduce((s, e) => s + volume(e), 0);
+  const all = vol.reduce((s, e) => s + volume(e), 0);
+  const tonnage = vol.reduce((s, e) => s + volume(e) * (bw + e.load), 0);
   const marks = ['15 à 25 %', '35 à 50 %', '35 à 50 %', '70 à 80 %', '100 %', '100 %', '100 %'];
   const day = (new Date().getDay() + 6) % 7;
   const pain = inWeek.some(e => level(e.elbow) >= 4);
@@ -258,9 +258,11 @@ function draftForm() {
   const opts = current => [...new Set([...exNames(d.cat), current].filter(Boolean))].map(n => `<option ${n === current ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const body = d.t === 'exo'
     ? `<div class="checks"><label><input type="checkbox" data-col="sets" ${d.cols.sets ? 'checked' : ''}> Noter des séries</label>
-        <label><input type="checkbox" data-col="load" ${d.cols.load ? 'checked' : ''}> Noter un lest (kg)</label></div>
+        <label><input type="checkbox" data-col="load" ${d.cols.load ? 'checked' : ''}> Noter un lest (kg)</label>
+        <label><input type="checkbox" data-col="run" ${d.cols.run !== false ? 'checked' : ''}> Boutons « Série faite » et repos</label></div>
       <label>Et aussi <select data-col="count">${[['reps', 'Des répétitions'], ['s', 'Des secondes'], ['', 'Rien']].map(([v, l]) => `<option value="${v}" ${d.cols.count === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Secondes par répétition <input type="number" min="0" step="any" inputmode="decimal" data-d="tempo" value="${esc(d.tempo)}"></label>
+      <label>Repos entre séries, en secondes (facultatif) <input type="number" min="0" inputmode="numeric" data-d="rest" value="${esc(d.rest)}"></label>
       <label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
       <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
@@ -291,7 +293,7 @@ function saveDraft() {
   if (d.key != null && d.key !== name) data.lib[part][libKey(d.cat, d.key)] = { cat: d.cat, name: d.key, deleted: true, updatedAt: now };
   data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
     ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
-    : { cat: d.cat, name, cols: { ...d.cols }, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
+    : { cat: d.cat, name, cols: { ...d.cols }, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
   persist(); closeDraft(d.t === 'exo' ? name : null); sync();
 }
 $('libcats').onclick = ev => { const b = ev.target.closest('button[data-cat]'); if (b) { libCat = b.dataset.cat; renderLib(); } };
@@ -316,7 +318,7 @@ $('lib').addEventListener('click', ev => {
     draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }
       : { t, cat: libCat, key, name: key || '', video: '', desc: '', tips: '', ...(key ? exInfo(libCat, key) : {}) };
     draft.name = key || '';
-    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || '') });
+    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || ''), rest: restOf(libCat, key || '') });
     renderLib(); scrollTo(0, 0);
   } else if (rm !== undefined) { draft.ex.splice(Number(rm), 1); renderLib(); }
   else if (act === 'save') saveDraft();
@@ -360,7 +362,7 @@ const lastMove = name => { for (const e of live()) { const m = (e.ex || []).find
 // La séance type prime ; une case vide reprend la dernière valeur saisie pour cet exercice.
 const newMove = (name, sets = null, reps = null, load = null) => {
   const last = lastMove(name) || {}, c = exCols(type, name);
-  return { name, sets: c.sets ? sets ?? last.sets ?? null : null, reps: c.count ? reps ?? last.reps ?? null : null, load: c.load ? load ?? last.load ?? null : null, p: c.count === 'reps' ? tempoOf(type, name) : null };
+  return { name, sets: c.sets ? sets ?? last.sets ?? null : null, reps: c.count ? reps ?? last.reps ?? null : null, load: c.load ? load ?? last.load ?? null : null, p: c.count === 'reps' ? tempoOf(type, name) : null, q: restOf(type, name) };
 };
 const openInfo = new Set();
 function fillPickers(t) {
@@ -374,9 +376,12 @@ function buildMoves(t) {
 }
 // Secondes par répétition : le réglage de l'exercice, sinon la valeur d'origine.
 const tempoOf = (cat, name) => saved('exercises', cat, name)?.tempo ?? TEMPO[name] ?? SEC_REP;
+const REPOS0 = { 'Iso pronation': 120, 'Iso cupping': 120, 'Iso back pressure': 120, 'Iso side pressure': 120, 'Pronation lente': 150, 'Cupping lent': 150, 'Back pressure lent': 150, 'Supination / hook': 150 };
+const restOf = (cat, name) => saved('exercises', cat, name)?.rest ?? REPOS0[name] ?? null;
 // Secondes sous tension d'une liste d'exercices. L'unité notée à l'enregistrement (u) prime sur le réglage actuel.
 const tension = (lines, cat) => (lines || []).reduce((total, l) => {
   const per = (l.u || exCols(cat, l.name).count) === 's' ? 1 : l.p ?? tempoOf(cat, l.name);
+  if (l.log?.length) return total + l.log.reduce((n, x) => n + held(x), 0);
   return total + (l.sets ?? 1) * (l.reps || 0) * per * (PAR_COTE.includes(l.name) ? 2 : 1);
 }, 0);
 const span = sec => sec < 90 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
@@ -385,13 +390,13 @@ function drawTension() {
   $('tension').textContent = tensionText(tension(moves, type), type);
   if (type === 'etirements') prefill();
 }
-const numberFields = (m, i, cat, live) => { const c = exCols(cat, m.name); return [c.sets && ['sets', 'Séries'], c.count && ['reps', c.count === 's' ? 'Secondes' : 'Reps'], c.load && ['load', 'Kg'], live && c.count === 'reps' && ['p', 's/rép.']].filter(Boolean).map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(f === 'p' ? m.p ?? tempoOf(cat, m.name) : m[f])}"></label>`).join('')
+const numberFields = (m, i, cat, live) => { const c = exCols(cat, m.name); return [c.sets && ['sets', 'Séries'], c.count && ['reps', c.count === 's' ? 'Secondes' : 'Reps'], c.load && ['load', 'Kg'], live && c.count === 'reps' && ['p', 's/rép.'], live && c.sets && c.run !== false && ['q', 'Repos s']].filter(Boolean).map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(f === 'p' ? m.p ?? tempoOf(cat, m.name) : m[f])}"></label>`).join('')
   + `<button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button>`; };
 function drawMoves() {
   queueMicrotask(drawTension); // une fois la liste à jour
   $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
     <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>
-    ${numberFields(m, i, moves.kind, true)}</div>`).join('');
+    ${numberFields(m, i, moves.kind, true)}${!editing && exCols(moves.kind, m.name).run !== false ? runHtml(i) : ''}</div>`).join('');
 }
 $('exlist').addEventListener('toggle', ev => { const n = ev.target.dataset.info; if (n) ev.target.open ? openInfo.add(n) : openInfo.delete(n); }, true);
 $('addex').onchange = () => {
@@ -454,7 +459,7 @@ function showPlan() {
 const propose = (id, v) => { if ($(id).value !== '' && !$(id).dataset.auto) return; $(id).value = v; $(id).dataset.auto = v === '' ? '' : '1'; };
 for (const id of ['duration', 'psets', 'preps']) $(id).addEventListener('input', () => { $(id).dataset.auto = ''; });
 function prefill() {
-  showPlan(); drawChrono(); drawSeries();
+  showPlan(); drawChrono();
   if (editing || !$('date').value) return;
   for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
   const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));
@@ -472,8 +477,6 @@ function prefill() {
     propose('psets', reps === '' ? '' : 1);
     propose('preps', reps);
   }
-  const s = serieHere();
-  if (s) { $('psets').value = s.series.length; $('preps').value = s.series[s.series.length - 1].r; $('psets').dataset.auto = $('preps').dataset.auto = ''; }
   if (type !== 'tractions') return;
   const w = weekInfo($('date').value), k = $('kind').value;
   if (k === 'volume') { $('grip').value = w.row.grip; $('load').value = w.load; }
@@ -529,53 +532,12 @@ $('chrono-drop').onclick = () => {
   b.textContent = '✕'; setChrono(null);
 };
 setInterval(() => { const c = chrono(); if (c && !c.end) drawChrono(); }, 1000);
-/* ---------- séries une à une ---------- */
-// Chaque série est enregistrée tout de suite dans une séance du jour, avec son heure : on en tire les repos.
-const SERIE = 'suivi-serie', REPOS_MAX = 60 * 60000; // au-delà, ce n'est plus un repos
+const REPOS_MAX = 60 * 60000; // au-delà, ce n'est plus un repos
 const SEC_REP = 2.5; // durée supposée d'une répétition
-// La séance à séries affichée : celle qu'on modifie, sinon celle en cours pour ce jour et cette activité.
-function serieHere() {
-  const e = data.entries[editing || localStorage.getItem(SERIE)];
-  return e && !e.deleted && e.series && e.type === type && (editing || e.date === $('date').value) ? e : null;
-}
-function tally(series) {
-  const same = series.every(s => s.r === series[0].r);
-  return { series, sets: same ? series.length : null, reps: same ? series[0].r : null, count: series.reduce((n, s) => n + s.r, 0) };
-}
-function drawSeries() {
-  const e = $('push').hidden ? null : serieHere(), list = e ? e.series : [];
-  $('serie').hidden = $('push').hidden || (!!editing && !e);
-  $('setdone').hidden = $('setseclabel').hidden = !!editing;
-  $('setundo').hidden = !!editing || !list.length;
-  $('psets').readOnly = !editing && !!list.length;
-  const last = list[list.length - 1];
-  if ($('setsec').value === '') $('setsec').value = last?.p ?? tempoOf('renfo', type === 'pompes' ? 'Pompes' : '');
-  const since = last ? Date.now() - last.t : Infinity;
-  $('setrest').textContent = !editing && since < REPOS_MAX ? 'Repos ' + clock(since) : '';
-  $('setlist').textContent = list.length ? `Séries notées : ${list.map(s => s.r).join(' · ')} = ${tally(list).count}` : '';
-}
-function saveSeries(e, series) {
-  data.entries[e.id] = series.length ? { ...e, ...tally(series), deleted: false, updatedAt: Date.now() } : { ...e, deleted: true, updatedAt: Date.now() };
-  localStorage.setItem(SERIE, e.id);
-  persist(); render(); showPlan(); drawSeries(); sync();
-}
-$('setdone').onclick = () => {
-  const r = num('preps');
-  if (!(r > 0) || !$('date').value) return void ($('msg').textContent = 'Indique le nombre de répétitions de la série.');
-  const e = serieHere() || { id: newId(), type, date: $('date').value, createdAt: Date.now(), note: '' };
-  saveSeries(e, [...(e.series || []), { r, t: Date.now(), p: num('setsec') ?? SEC_REP }]);
-  $('psets').value = data.entries[e.id].series.length; $('psets').dataset.auto = $('preps').dataset.auto = '';
-  $('msg').textContent = ''; dirty = false;
-};
-$('setundo').onclick = () => {
-  const e = serieHere();
-  if (!e) return;
-  saveSeries(e, e.series.slice(0, -1));
-  $('psets').value = e.series.length > 1 ? e.series.length - 1 : ''; dirty = false;
-};
-setInterval(() => { if (!$('serie').hidden && !$('tab-add').hidden) drawSeries(); }, 1000);
+// Répétitions et séries d'une séance, qu'elle ait été notée série par série ou d'un coup.
+const volume = e => e.count ?? (e.sets || 0) * (e.reps || 0);
 let dirty = false; // saisie commencée et pas encore enregistrée
-function reset() {
+function reset(keepBlank) {
   editing = null;
   dirty = false;
   $('form').reset();
@@ -586,19 +548,22 @@ function reset() {
   $('cancel').hidden = true;
   if (!shown(type)) type = typeIds().find(shown);
   drawTypes(); setType(type); prefill();
+  if (!keepBlank) resume();
 }
-$('types').onclick = ev => { const b = ev.target.closest('button'); if (b) { setType(b.dataset.type); prefill(); } };
-$('kind').onchange = () => { syncKind(); prefill(); };
-$('date').onchange = $('date').oninput = prefill;
-$('cancel').onclick = reset;
-$('form').onsubmit = ev => {
-  ev.preventDefault();
-  if (type === 'reveil' && $('arm') && $('arm').dataset.unset === '1') return void ($('msg').textContent = 'Place le curseur de l’avant-bras.');
-  const going = serieHere(), id = editing || (going ? going.id : newId());
-  // En modification, on garde ce que le formulaire actuel n'affiche plus.
-  const old = (editing || going) && data.entries[id].type === type ? data.entries[id] : {};
-  const e = { ...old, id, type, date: $('date').value, createdAt: editing || going ? data.entries[id].createdAt : Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
-  for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
+$('types').onclick = ev => { const b = ev.target.closest('button'); if (b) { setType(b.dataset.type); prefill(); resume(); } };
+$('kind').onchange = () => { syncKind(); prefill(); drawRuns(); };
+$('date').onchange = () => { prefill(); resume(); };
+$('date').oninput = prefill;
+$('cancel').onclick = () => reset();
+// Totaux affichés à l'ouverture d'une séance : s'ils sont retapés, le détail série par série est abandonné.
+let filled = '';
+const totals = () => type === 'tractions' ? $('sets').value + '|' + $('reps').value : $('psets').value + '|' + $('preps').value;
+function collect(id, before, full, series) {
+  // On garde ce que le formulaire actuel n'affiche plus.
+  const old = before && before.type === type ? before : {};
+  const e = { ...old, id, type, date: $('date').value, createdAt: old.createdAt ?? Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
+  delete e.deleted;
+  if (full) for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });
@@ -606,18 +571,48 @@ $('form').onsubmit = ev => {
     Object.assign(e, { sets: num('psets'), reps: num('preps'), count: num('psets') * num('preps') });
   } else if (type !== 'reveil') {
     const fields = typeDef(type).fields;
-    for (const f of ['duration', 'effort', 'distance']) if (fields.includes(f)) e[f] = num(f);
+    for (const f of ['duration', 'effort', 'distance']) if (fields.includes(f) && (full || !$(f).dataset.auto)) e[f] = num(f);
     if (fields.includes('reps')) Object.assign(e, { sets: num('psets'), reps: num('preps') });
-    if (fields.includes('exercises')) e.ex = moves.map(m => ({ name: m.name, sets: m.sets, reps: m.reps, load: m.load, u: exCols(type, m.name).count, p: exCols(type, m.name).count === 'reps' ? m.p ?? tempoOf(type, m.name) : null }));
+    if (fields.includes('exercises')) e.ex = moves.map(m => {
+      const u = exCols(type, m.name).count, done = m.log?.length;
+      // n : le nombre de séries prévu, gardé tant que la séance est en cours.
+      return { name: m.name, sets: done || m.sets, n: done && !full ? m.sets : undefined, reps: m.reps, load: m.load, u, p: u === 'reps' ? m.p ?? tempoOf(type, m.name) : null, q: m.q ?? undefined, log: done ? m.log : undefined };
+    });
     if (type === 'bloc') Object.assign(e, { before5: num('before5'), back2: num('back2') });
     if (type === 'bras') Object.assign(e, { tags: [...$('tags').querySelectorAll(':checked')].map(c => c.value), maxEfforts: num('maxEfforts') });
+    // Étirements jamais « enregistrés » : la durée vient des séries faites.
+    if (!full && type === 'etirements' && $('duration').dataset.auto !== '') e.duration = Math.round(tension((e.ex || []).filter(m => m.log), type) / 60) || null;
   }
-  if (old.series) {
-    // En modification, des totaux retapés remplacent le détail série par série.
-    if (editing && num('psets') * num('preps') !== old.count) delete e.series;
-    else Object.assign(e, tally(old.series));
+  if (hasMain()) {
+    e.q = num('setq') ?? undefined;
+    if (series?.length && !(editing && totals() !== filled)) {
+      if (!full) e.n = type === 'tractions' ? num('sets') : undefined;
+      else delete e.n;
+      Object.assign(e, tally(series));
+    } else { delete e.series; delete e.n; if (type === 'tractions') delete e.count; }
   }
-  if (going) localStorage.removeItem(SERIE);
+  return e;
+}
+// Remet une séance dans le formulaire (modification, ou reprise de la séance du jour).
+function fill(e) {
+  for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) { $(f).value = e[f]; if ($(f).dataset.auto) $(f).dataset.auto = ''; }
+  drawZones(zoneKeys().filter(z => level(e[z]) > 0));
+  for (const el of $('zones').querySelectorAll('input')) setScale(el.id, e[el.id] ?? (el.id === 'arm' ? null : 0));
+  const last = e.series?.at(-1);
+  if (e.type === 'pompes' || typeDef(e.type).fields.includes('reps')) { $('psets').value = e.sets ?? (e.count ? 1 : ''); $('preps').value = e.reps ?? last?.r ?? e.count ?? ''; $('psets').dataset.auto = $('preps').dataset.auto = ''; }
+  if (e.type === 'tractions' && e.series) { $('sets').value = e.n ?? e.sets; $('reps').value = e.reps ?? last.r; }
+  moves = (e.ex || []).map(m => ({ ...m, sets: m.n ?? m.sets })); moves.kind = e.type; drawMoves();
+  for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
+  syncKind(); filled = totals();
+}
+const resume = () => { const e = going(); if (e) fill(e); $('setsec').value = ''; $('setq').value = ''; drawRuns(); };
+$('form').onsubmit = ev => {
+  ev.preventDefault();
+  if (type === 'reveil' && $('arm') && $('arm').dataset.unset === '1') return void ($('msg').textContent = 'Place le curseur de l’avant-bras.');
+  const run = current(), id = editing || (run ? run.id : newId());
+  const e = collect(id, editing ? data.entries[id] : run, true, run?.series ?? (editing ? data.entries[id].series : null));
+  if (run) keep(ENCOURS, type, null);
+  for (const key in stored(DEBUT)) if (key.startsWith(type + '|')) keep(DEBUT, key, null);
   const c = chronoHere();
   if (c) {
     c.end ||= Date.now();
@@ -634,12 +629,11 @@ $('form').onsubmit = ev => {
 /* ---------- suivi ---------- */
 function describe(e) {
   const p = [];
-  if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.sets}×${e.reps} à +${e.load} kg`);
-  if (e.type === 'pompes') p.push(e.sets ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
+  if (e.type === 'tractions') p.push(e.kind === 'test' ? `test max ${e.grip.toLowerCase()} +${e.load} kg` : `${e.kind} ${e.grip.toLowerCase()} ${e.reps ? `${e.sets}×${e.reps}` : `${e.count} reps en ${e.sets} séries`} à +${e.load} kg`);
+  if (e.type === 'pompes') p.push(e.sets && e.reps ? `${e.sets}×${e.reps} pompes` : e.count + ' pompes');
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
-  else if (e.series) p.push(e.count + ' reps');
-  // L'écart entre deux validations contient la série elle-même : on la retire. Les heures brutes restent enregistrées.
-  const gaps = (e.series || []).slice(1).map((s, i) => [s.t - e.series[i].t, s.r * (s.p ?? SEC_REP)]).filter(([g]) => g < REPOS_MAX).map(([g, held]) => Math.max(0, g - held * 1000)).sort((a, b) => a - b);
+  else if (e.type !== 'tractions' && e.series) p.push(e.count + ' reps');
+  const gaps = restsOf(e.series).concat(...(e.ex || []).map(m => restsOf(m.log))).sort((a, b) => a - b);
   if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
   const held = tension(e.ex, e.type);
@@ -679,11 +673,11 @@ function drawHistory() {
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(e);
     }
-    const total = list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + e.sets * e.reps, 0);
+    const total = list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + volume(e), 0);
     return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${esc(goalHeader(date))}</h3>${[...groups].map(([k, g]) => {
       if (g.length === 1) return item(g[0]);
       if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flags(g)}</summary>${g.map(item).join('')}</details>`;
-      const reps = g.reduce((n, e) => n + e.sets * e.reps, 0), sets = g.reduce((n, e) => n + e.sets, 0);
+      const reps = g.reduce((n, e) => n + volume(e), 0), sets = g.reduce((n, e) => n + e.sets, 0);
       const arms = g.filter(e => e.arm != null).map(e => e.arm);
       return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${score(Math.max(...arms))}` : ''}${flags(g)}</summary>${g.map(item).join('')}</details>`;
     }).join('')}</div>`;
@@ -699,15 +693,10 @@ $('history').addEventListener('click', ev => {
     persist(); render(); sync();
   } else {
     const e = data.entries[b.dataset.edit];
-    reset(); editing = e.id; setType(e.type);
+    reset(true); editing = e.id; setType(e.type);
     for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
-    for (const f of ['date', 'kind', 'grip', 'load', 'sets', 'reps', 'duration', 'effort', 'distance', 'note', 'maxEfforts', 'before5', 'back2']) if (e[f] != null) $(f).value = e[f];
-    drawZones(zoneKeys().filter(z => level(e[z]) > 0));
-    for (const el of $('zones').querySelectorAll('input')) setScale(el.id, e[el.id] ?? (el.id === 'arm' ? null : 0));
-    if (e.type === 'pompes' || typeDef(e.type).fields.includes('reps')) { $('psets').value = e.sets ?? (e.count ? 1 : ''); $('preps').value = e.reps ?? e.count ?? ''; }
-    moves = (e.ex || []).map(m => ({ ...m })); moves.kind = e.type; drawMoves();
-    for (const c of $('tags').querySelectorAll('input')) c.checked = (e.tags || []).includes(c.value);
-    syncKind(); showPlan(); drawChrono(); drawSeries(); $('cancel').hidden = false; show('add');
+    $('setq').value = e.q ?? '';
+    fill(e); showPlan(); drawChrono(); drawRuns(); $('cancel').hidden = false; show('add');
   }
 });
 
