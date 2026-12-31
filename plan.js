@@ -12,41 +12,83 @@ const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); retu
 const periodKey = (g, date) => g.period === 'week' ? monday(date) : date;
 // Objectif de la période qui contient « date » (0 hors des dates de l'objectif).
 function goalTarget(g, date) {
+  if (!(g.first > 0)) return 0; // objectif sans cible globale
   const at = g.period === 'week' && monday(date) === monday(g.start) && date < g.start ? g.start : date;
   if (at < g.start || (g.end && at > g.end)) return 0;
   // Une progression hebdomadaire change le lundi.
   const n = g.every === 'week' ? days(monday(g.start), monday(at)) / 7 : days(g.start, at);
   const t = g.first + g.step * n;
-  return Math.max(0, g.max == null ? t : Math.min(t, g.max));
+  return Math.max(0, Math.round((g.max == null ? t : Math.min(t, g.max)) * 100) / 100);
 }
-const amount = (g, e) => e.type !== g.type ? 0 : g.unit === 'min' ? e.duration || 0 : g.unit === 'times' ? 1 : e.count ?? (e.sets || 0) * (e.reps || 0);
+// Un objectif peut avoir une cible globale et des cibles par exercice (parts), qui partagent période, dates et rythme.
+// Chaque cible devient un petit objectif autonome : { ...g, ex: nom de l'exercice, unit, first, step, max }.
+const EX_UNITS = [['reps', 'Répétitions'], ['s', 'Secondes'], ['sets', 'Séries'], ['kg', 'Charge max (kg)']];
+const EX_WORDS = { reps: 'reps', s: 's', sets: 'séries', kg: 'kg' };
+const subGoals = g => !g.parts?.length ? [g] : [...(g.first > 0 ? [{ ...g, parts: undefined }] : []),
+  ...g.parts.map(p => ({ ...g, parts: undefined, ex: p.name, unit: p.unit, first: p.first, step: p.step ?? 0, max: p.max ?? null }))];
+const plain = v => String(Math.round(v * 100) / 100).replace('.', ',');
+function exAmount(g, e) {
+  let total = 0;
+  for (const m of e.ex || []) {
+    if (m.name !== g.ex || (e.open && !m.log)) continue; // prévu mais pas encore fait
+    const unit = m.u ?? exCols(e.type, m.name).count, log = m.log, n = log ? log.length : m.sets ?? 1;
+    const sum = log ? log.reduce((t, x) => t + x.r, 0) : n * (m.reps || 0);
+    if (g.unit === 'kg') total = Math.max(total, m.load || 0);
+    else if (g.unit === 'sets') total += n;
+    else if (g.unit === 'reps') total += unit === 'reps' ? sum : 0;
+    else total += unit === 's' ? sum : log ? log.reduce((t, x) => t + held(x), 0) : sum * (m.p ?? tempoOf(e.type, m.name));
+  }
+  return total;
+}
+const amount = (g, e) => e.type !== g.type ? 0 : g.ex ? exAmount(g, e) : g.unit === 'min' ? e.duration || 0 : g.unit === 'times' ? 1 : e.count ?? (e.sets || 0) * (e.reps || 0);
 function goalSums(g) {
   const sums = new Map();
-  for (const e of live()) { const v = amount(g, e); if (v) sums.set(periodKey(g, e.date), (sums.get(periodKey(g, e.date)) || 0) + v); }
+  for (const e of live()) {
+    const v = amount(g, e), k = periodKey(g, e.date);
+    if (v) sums.set(k, g.ex && g.unit === 'kg' ? Math.max(sums.get(k) || 0, v) : (sums.get(k) || 0) + v);
+  }
   return sums;
 }
+// Où en est chaque cible, pour la période qui contient « date ».
+function goalState(g, date, tracks = subGoals(g).map(x => [x, goalSums(x)])) {
+  const list = tracks.map(([x, sums]) => ({ x, t: goalTarget(x, date), done: sums.get(periodKey(x, date)) || 0 })).filter(p => p.t);
+  return { list, met: list.filter(p => p.done >= p.t).length, all: list.length > 0 && list.every(p => p.done >= p.t) };
+}
 const goalDone = (g, date) => goalSums(g).get(periodKey(g, date)) || 0;
-const goalWord = g => g.unit === 'min' ? 'min' : g.unit === 'times' ? 'séances' : g.name.toLowerCase();
+const goalWord = g => g.ex ? EX_WORDS[g.unit] : g.unit === 'min' ? 'min' : g.unit === 'times' ? 'séances' : g.name.toLowerCase();
 const byWeek = g => g.period === 'day' && g.perWeek < 7;
 // Semaine (à partir de son lundi) : jours où l'objectif est atteint, et nombre de jours demandé.
-function weekScore(g, mon, sums) {
+function weekScore(g, mon, tracks) {
   let done = 0, open = 0;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(mon, i), t = goalTarget(g, d);
-    if (!t) continue;
+    const state = goalState(g, addDays(mon, i), tracks);
+    if (!state.list.length) continue;
     open++;
-    if ((sums.get(d) || 0) >= t) done++;
+    if (state.all) done++;
   }
   return { done, need: Math.min(g.perWeek, open) };
 }
-const goalSummary = g => `${g.first} ${g.first === 1 ? goalWord(g).replace(/s$/, '') : goalWord(g)} par ${g.period === 'week' ? 'semaine' : 'jour'}${byWeek(g) ? `, ${g.perWeek} jours sur 7` : ''}`
-  + (g.step ? `, ${g.step > 0 ? '+' : ''}${g.step} chaque ${g.every === 'week' ? 'semaine' : 'jour'}` : '') + (g.max != null ? ` (plafond ${g.max})` : '');
+function goalSummary(g) {
+  const n = g.parts?.length || 0, rhythm = `par ${g.period === 'week' ? 'semaine' : 'jour'}${byWeek(g) ? `, ${g.perWeek} jours sur 7` : ''}`;
+  if (!(g.first > 0)) return `${n} cible${n > 1 ? 's' : ''} par exercice, ${rhythm}`;
+  return `${g.first} ${g.first === 1 ? goalWord(g).replace(/s$/, '') : goalWord(g)} ${rhythm}`
+    + (g.step ? `, ${g.step > 0 ? '+' : ''}${g.step} chaque ${g.every === 'week' ? 'semaine' : 'jour'}` : '') + (g.max != null ? ` (plafond ${g.max})` : '') + (n ? ` · + ${n} exercice${n > 1 ? 's' : ''}` : '');
+}
 function goalLine(g, date) {
-  const t = goalTarget(g, date), done = goalDone(g, date);
-  return `Objectif ${g.period === 'week' ? 'de la semaine' : 'du jour'} : ${t} ${goalWord(g)} · déjà fait : ${done} · reste : ${Math.max(0, t - done)}`;
+  const when = g.period === 'week' ? 'de la semaine' : 'du jour';
+  if (!g.parts?.length) {
+    const t = goalTarget(g, date), done = goalDone(g, date);
+    return `Objectif ${when} : ${t} ${goalWord(g)} · déjà fait : ${done} · reste : ${Math.max(0, t - done)}`;
+  }
+  const { list, met } = goalState(g, date);
+  return `Objectifs ${when} : ${met} / ${list.length} atteint${met > 1 ? 's' : ''} · ${list.map(p => `${p.x.ex || 'au total'} ${plain(p.done)}/${plain(p.t)} ${goalWord(p.x)}${p.done >= p.t ? ' ✓' : ''}`).join(' · ')}`;
 }
 function goalHeader(date) {
   return activeGoals().filter(g => g.period === 'day').map(g => {
+    if (g.parts?.length) {
+      const { list, met } = goalState(g, date);
+      return list.some(p => p.done) ? ` · ${g.name} : ${met}/${list.length} objectifs` : '';
+    }
     const done = goalDone(g, date), t = goalTarget(g, date);
     if (!done || (!t && g.unit !== 'reps')) return '';
     return ` · ${done}${t ? '/' + t : ''} ${g.unit === 'min' ? 'min ' : ''}${g.unit === 'min' ? g.name.toLowerCase() : goalWord(g)}`;
@@ -56,25 +98,34 @@ const longDate = s => parse(s).toLocaleDateString('fr-FR', { day: 'numeric', mon
 function goalCard(g) {
   const date = today(), title = esc(g.name);
   if (date < g.start) return `<div class="card"><b>${title}</b><div>Commence le ${esc(longDate(g.start))} : ${esc(goalSummary(g))}.</div></div>`;
-  const t = goalTarget(g, date);
-  if (!t) return '';
-  const sums = goalSums(g), done = sums.get(periodKey(g, date)) || 0, left = Math.max(0, t - done), week = g.period === 'week';
-  let total = 0;
-  for (const [k, v] of sums) if (k >= periodKey(g, g.start) && k <= date) total += v;
+  const tracks = subGoals(g).map(x => [x, goalSums(x)]), state = goalState(g, date, tracks);
+  if (!state.list.length) return '';
+  const week = g.period === 'week';
   let score;
   if (byWeek(g)) {
     let ok = 0, n = 0;
-    for (let mon = monday(g.start); mon < monday(date); mon = addDays(mon, 7)) { const s = weekScore(g, mon, sums); n++; if (s.done >= s.need) ok++; }
-    const now = weekScore(g, monday(date), sums);
+    for (let mon = monday(g.start); mon < monday(date); mon = addDays(mon, 7)) { const s = weekScore(g, mon, tracks); n++; if (s.done >= s.need) ok++; }
+    const now = weekScore(g, monday(date), tracks);
     score = `<b>Cette semaine : ${now.done} / ${now.need} jours</b>${now.done >= now.need ? ' · quota atteint' : ''}${n ? `<br>Semaines réussies : ${ok} sur ${n}` : ''}`;
   } else {
     let ok = 0;
-    for (const [k, v] of sums) { const at = week && k < g.start ? g.start : k; if (goalTarget(g, at) && k <= date && v >= goalTarget(g, at)) ok++; }
+    for (const k of new Set(tracks.flatMap(([, sums]) => [...sums.keys()]))) if (k <= date && goalState(g, week && k < g.start ? g.start : k, tracks).all) ok++;
     const n = week ? days(monday(g.start), monday(date)) / 7 + 1 : days(g.start, date) + 1;
     score = `${week ? 'Semaines réussies' : 'Jours réussis'} : ${ok} sur ${n}`;
   }
+  const head = `<div class="card"><div class="mut">${title} · ${week ? 'cette semaine' : 'aujourd’hui'}</div>`;
+  if (g.parts?.length) {
+    const { list, met, all } = state;
+    return `${head}<div class="big">${met} / ${list.length} objectif${list.length > 1 ? 's' : ''}</div>
+      ${list.map(p => `<div class="target${p.done >= p.t ? ' ok' : ''}"><span>${p.done >= p.t ? '✓ ' : ''}${esc(p.x.ex || 'Au total')}</span><span>${plain(p.done)} / ${plain(p.t)} ${esc(goalWord(p.x))}</span><progress max="${p.t}" value="${Math.min(p.done, p.t)}"></progress></div>`).join('')}
+      <div class="mut">${score}</div>
+      ${all ? '<div>Tout est atteint.</div>' : `<button data-goalnote="${esc(g.id)}">Noter la séance</button>`}</div>`;
+  }
+  const { t, done } = state.list[0], left = Math.max(0, t - done), sums = tracks[0][1];
+  let total = 0;
+  for (const [k, v] of sums) if (k >= periodKey(g, g.start) && k <= date) total += v;
   const unit = g.unit === 'min' ? ' min' : '';
-  return `<div class="card"><div class="mut">${title} · ${week ? 'cette semaine' : 'aujourd’hui'}</div><div class="big">${done} / ${t}${unit}</div>
+  return `${head}<div class="big">${done} / ${t}${unit}</div>
     <progress max="${t}" value="${Math.min(done, t)}"></progress>
     <div class="mut">${score}<br>Total depuis le début : ${total} ${goalWord(g)}</div>
     ${!left ? '<div>Objectif atteint.</div>' : `<button data-goal="${esc(g.id)}">${g.unit === 'times' ? 'Une séance de faite' : `J’ai fait les ${left}${unit} restantes`}</button>`}</div>`;
@@ -113,6 +164,11 @@ $('week').addEventListener('click', ev => {
     reset(); setType(x.type); prefill();
     if (x.tpl && typeDef(x.type).fields.includes('exercises')) loadTemplate(x.tpl);
     show('add');
+  } else if (b.dataset.goalnote) {
+    const g = goalDef(b.dataset.goalnote);
+    reset(); if (type !== g.type) { setType(g.type); prefill(); resume(); }
+    for (const p of goalState(g, today()).list) if (p.x.ex && p.done < p.t && !moves.some(m => m.name === p.x.ex)) moves.push(newMove(p.x.ex));
+    drawMoves(); show('add');
   } else if (b.dataset.goal) {
     const g = goalDef(b.dataset.goal), date = today(), left = goalTarget(g, date) - goalDone(g, date);
     if (left <= 0) return;
@@ -148,8 +204,14 @@ function renderProg() {
 // La fiche d'une activité. from.lib : on revient à l'onglet Exercices ; from.goal : à l'objectif en cours de saisie.
 function editType(id, from = {}) {
   const d = id ? typeDef(id) : { name: '', fields: from.fields || ['duration'], zones: [] };
-  conf = { t: 'type', key: id, name: d.name, show: !d.hidden, fields: [...d.fields], zones: [...d.zones], from };
+  conf = { t: 'type', key: id, name: d.name, show: !d.hidden, fields: [...new Set([...d.fields, ...(from.add ? [from.add] : [])])], zones: [...d.zones], from };
   show('prog');
+}
+// La fiche d'un exercice, ouverte depuis une cible : on revient à l'objectif ensuite.
+function editExo(cat, key, part, cols = {}) {
+  libCat = cat; draft = exoDraft(cat, key);
+  Object.assign(draft.cols, cols); draft.part = part;
+  show('lib');
 }
 const buttons = (builtinEdited, deletable) => `<p class="warn" id="confmsg" role="status"></p>
     <button type="button" class="wide" data-act="save">Enregistrer</button>
@@ -159,17 +221,56 @@ const buttons = (builtinEdited, deletable) => `<p class="warn" id="confmsg" role
 const options = (items, current) => items.map(([v, l]) => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(l)}</option>`).join('');
 const field = (key, label, value, attrs) => `<label>${label} <input data-c="${key}" value="${esc(value)}" ${attrs}></label>`;
 const NUMBER = 'type="number" min="0" step="any" inputmode="decimal"';
+// Ce qui empêcherait une cible d'avancer : ce que l'activité ou l'exercice ne note pas.
+function globalGap(c) {
+  const d = typeDef(c.type);
+  if (c.first === '' || c.first == null) return null;
+  if (c.unit === 'min' && !d.fields.includes('duration')) return { text: `${typeName(c.type)} ne note pas de durée.`, add: d.fixed ? null : 'duration' };
+  if (c.unit === 'reps' && !['pompes', 'tractions'].includes(c.type) && !d.fields.includes('reps')) return { text: `${typeName(c.type)} ne note pas de répétitions pour toute la séance.`, add: d.fixed ? null : 'reps' };
+  return null;
+}
+function partGap(c, p) {
+  if (!p.name) return null;
+  const k = exCols(c.type, p.name);
+  if (p.unit === 'kg' && !k.load) return { text: `${p.name} ne note pas de lest.`, col: 'load', set: true };
+  if (p.unit === 'sets' && !k.sets) return { text: `${p.name} ne note pas de séries.`, col: 'sets', set: true };
+  if (p.unit === 'reps' && k.count !== 'reps') return { text: `${p.name} ne compte pas de répétitions.`, col: 'count', set: 'reps' };
+  if (p.unit === 's' && !k.count) return { text: `${p.name} ne note ni secondes ni répétitions.`, col: 'count', set: 's' };
+  return null;
+}
+function partsForm(c) {
+  const d = typeDef(c.type);
+  if (d.fixed) return '';
+  if (!d.fields.includes('exercises')) return `<h2>Par exercice</h2><p class="hint">${esc(typeName(c.type))} n’a pas de liste d’exercices.</p><button type="button" class="ghost wide" data-fixtype="exercises">Modifier l’activité pour en ajouter une</button>`;
+  return `<h2>Par exercice</h2>${c.parts.map((p, i) => {
+    const gap = partGap(c, p), names_ = exNames(c.type), sel = (k, items) => `<select data-part="${i}" data-k="${k}">${options(items, p[k])}</select>`;
+    const input = (k, label) => `<label>${label} <input type="number" step="any" ${k === 'step' ? '' : 'min="0"'} inputmode="decimal" data-part="${i}" data-k="${k}" value="${esc(p[k])}"></label>`;
+    return `<div class="ex"><label class="full">Exercice ${sel('name', [['', 'Choisir…'], ...[...new Set([...names_, ...(p.name ? [p.name] : [])])].map(n => [n, n]), ['__newexo', '＋ Nouvel exercice…']])}</label>
+      <label class="full">On compte ${sel('unit', EX_UNITS)}</label>${input('first', 'Au départ')}${input('step', 'On ajoute')}${input('max', 'Plafond')}
+      <button type="button" class="ghost" data-rmpart="${i}" aria-label="Retirer">✕</button>
+      ${gap ? `<p class="warn full">${esc(gap.text)}</p><button type="button" class="ghost" data-fixexo="${i}">Modifier l’exercice</button>` : ''}</div>`;
+  }).join('')}<button type="button" class="ghost wide" data-addpart>＋ Cible sur un exercice</button>`;
+}
 function goalForm() {
-  const c = conf, select = (key, label, items) => `<label>${label} <select data-c="${key}">${options(items, c[key])}</select></label>`;
+  const c = conf, select = (key, label, items) => `<label>${label} <select data-c="${key}">${options(items, c[key])}</select></label>`, gap = globalGap(c), many = c.parts.length;
   return `<h2>${esc(c.key ? goalDef(c.key).name : 'Nouvel objectif')}</h2>
     ${field('name', 'Nom', c.name, 'maxlength="40"')}
     ${select('type', 'Activité', [...typeIds().filter(t => shown(t) || t === c.type).map(t => [t, typeName(t)]), ['__new', '＋ Nouvelle activité…']])}
     <div class="row">${select('unit', 'On compte', [['min', 'Minutes'], ['reps', 'Répétitions'], ['times', 'Séances']])}${select('period', 'Objectif', [['day', 'Par jour'], ['week', 'Par semaine']])}</div>
-    <div class="row">${field('first', 'Au départ', c.first, NUMBER)}${field('step', 'On ajoute', c.step, 'type="number" step="any" inputmode="decimal"')}${select('every', 'Chaque', [['week', 'semaine'], ['day', 'jour']])}</div>
+    <div class="row">${field('first', 'Au départ', c.first ?? '', NUMBER)}${field('step', 'On ajoute', c.step, 'type="number" step="any" inputmode="decimal"')}${select('every', 'Chaque', [['week', 'semaine'], ['day', 'jour']])}</div>
     <div class="row">${field('max', 'Plafond (facultatif)', c.max ?? '', NUMBER)}${c.period === 'day' ? field('perWeek', 'Jours par semaine', c.perWeek, 'type="number" min="1" max="7" inputmode="numeric"') : ''}</div>
+    ${many ? '<p class="hint">« Au départ » vide : pas de cible pour l’ensemble, seulement celles par exercice.</p>' : ''}
+    ${gap ? `<p class="warn">${esc(gap.text)}</p>${gap.add ? `<button type="button" class="ghost wide" data-fixtype="${gap.add}">Modifier l’activité</button>` : ''}` : ''}
+    ${partsForm(c)}
     <div class="row">${field('start', 'Début', c.start, 'type="date"')}${field('end', 'Fin (facultatif)', c.end ?? '', 'type="date"')}</div>
     <div class="checks"><label><input type="checkbox" data-c="on" ${c.on ? 'checked' : ''}> Objectif actif</label></div>
     ${buttons(!!GOALS0[c.key] && !!custom('goals', c.key), !!c.key && !GOALS0[c.key])}`;
+}
+// L'activité change : les cibles par exercice de l'ancienne sont mises de côté, pas perdues.
+function goalType(c, id) {
+  if (id === c.type) return c;
+  const stash = { ...c.stash, [c.type]: c.parts };
+  return { ...c, type: id, stash, parts: stash[id] || [] };
 }
 function dayForm() {
   const c = conf, types = typeIds().filter(shown).map(t => [t, typeName(t)]);
@@ -240,23 +341,31 @@ function closeConf(changed) {
   const { from = {}, made } = conf || {};
   conf = null;
   if (changed) { persist(); if (!editing) reset(); render(); sync(); }
-  if (from.goal) conf = { ...from.goal, ...(made ? { type: made } : {}) };
+  if (from.goal) conf = made ? goalType(from.goal, made) : from.goal;
   if (from.lib) { if (made && exCats().includes(made)) libCat = made; return show('lib'); }
   renderProg(); scrollTo(0, 0);
 }
 function saveGoal() {
   const c = conf, fail = t => { $('confmsg').textContent = t; }, name = c.name.trim();
-  const n = v => v === '' || v == null ? null : Number(v), fields = typeDef(c.type).fields;
+  const n = v => v === '' || v == null ? null : Number(v), gap = globalGap(c);
+  const parts = typeDef(c.type).fields.includes('exercises') ? c.parts.map(p => ({ name: p.name, unit: p.unit, first: n(p.first), step: n(p.step) ?? 0, max: n(p.max) })) : [];
   const g = { id: c.key || 'goal_' + newId(), name, type: c.type, unit: c.unit, period: c.period, every: c.every, off: !c.on,
-    first: n(c.first), step: n(c.step) ?? 0, max: n(c.max), perWeek: c.period === 'week' ? 7 : n(c.perWeek) ?? 7, start: c.start, end: c.end || null, updatedAt: Date.now() };
+    first: n(c.first), step: n(c.step) ?? 0, max: n(c.max), perWeek: c.period === 'week' ? 7 : n(c.perWeek) ?? 7, start: c.start, end: c.end || null, parts: parts.length ? parts : undefined, updatedAt: Date.now() };
   if (!name) return fail('Donne un nom.');
-  if (!(g.first > 0)) return fail('La valeur de départ doit être supérieure à 0.');
+  if (g.first == null && parts.length) Object.assign(g, { first: 0, step: 0, max: null });
+  else if (!(g.first > 0)) return fail('La valeur de départ doit être supérieure à 0.');
+  for (const p of parts) {
+    if (!p.name) return fail('Choisis un exercice pour chaque cible, ou retire-la.');
+    if (!(p.first > 0)) return fail(`${p.name} : la valeur de départ doit être supérieure à 0.`);
+    if (p.max != null && p.max < p.first) return fail(`${p.name} : le plafond est sous la valeur de départ.`);
+  }
+  if (new Set(parts.map(p => p.name + '|' + p.unit)).size < parts.length) return fail('Le même exercice est compté deux fois de la même façon.');
   if (!(g.perWeek >= 1 && g.perWeek <= 7)) return fail('Entre 1 et 7 jours par semaine.');
   if (!g.start) return fail('Choisis une date de début.');
   if (g.end && g.end < g.start) return fail('La fin est avant le début.');
   if (g.max != null && g.max < g.first) return fail('Le plafond est sous la valeur de départ.');
-  if (g.unit === 'min' && !fields.includes('duration')) return fail('Cette activité ne note pas de durée : ajoute-la dans ses réglages.');
-  if (g.unit === 'reps' && c.type !== 'pompes' && !fields.includes('reps')) return fail('Cette activité ne note pas de répétitions : ajoute-les dans ses réglages.');
+  const blocked = gap || c.parts.map(p => partGap(c, p)).find(Boolean);
+  if (blocked) { renderProg(); return void ($('confmsg').textContent = `${blocked.text} Modifie la fiche avec le bouton plus haut, ou compte autre chose.`); }
   data.lib.goals[g.id] = g;
   closeConf(true);
 }
@@ -302,7 +411,9 @@ function saveConf() {
   closeConf(true);
 }
 $('prog').addEventListener('input', ev => {
-  const { c, g, item, k } = ev.target.dataset, el = ev.target;
+  const { c, g, item, k, part } = ev.target.dataset, el = ev.target;
+  if (part !== undefined) { if (el.value !== '__newexo') conf.parts[part][k] = el.value; return; }
+  if (conf.t === 'goal' && c === 'type') { if (el.value !== '__new') conf = goalType(conf, el.value); return; }
   if (item !== undefined) conf.items[item][k] = el.value;
   if (c && el.value !== '__new') conf[c] = el.type === 'checkbox' ? el.checked : el.value;
   if (g) conf[g] = el.checked ? [...conf[g], el.value] : conf[g].filter(v => v !== el.value);
@@ -311,6 +422,8 @@ $('prog').addEventListener('input', ev => {
 $('prog').addEventListener('change', ev => {
   const el = ev.target;
   if (el.value === '__new') return editType(null, { goal: conf });
+  if (el.value === '__newexo') return editExo(conf.type, null, Number(el.dataset.part));
+  if (conf.t === 'goal' && (el.dataset.part !== undefined ? el.tagName === 'SELECT' : ['type', 'unit'].includes(el.dataset.c))) return renderProg();
   if (el.dataset.addline !== undefined && el.value) conf.items.push({ type: el.value, tpl: '', note: '' });
   else if (el.dataset.k === 'type') conf.items[el.dataset.item] = { type: el.value, tpl: '', note: conf.items[el.dataset.item].note };
   else if (el.dataset.c !== 'period') return;
@@ -332,13 +445,17 @@ $('prog').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;
   const { conf: t, id, act, rm } = b.dataset;
+  if (b.dataset.addpart !== undefined) { conf.parts.push({ name: '', unit: 'reps', first: '', step: 0, max: '' }); return renderProg(); }
+  if (b.dataset.rmpart !== undefined) { conf.parts.splice(Number(b.dataset.rmpart), 1); return renderProg(); }
+  if (b.dataset.fixtype) return editType(conf.type, { goal: conf, add: b.dataset.fixtype });
+  if (b.dataset.fixexo !== undefined) { const i = Number(b.dataset.fixexo), p = conf.parts[i], gap = partGap(conf, p); return editExo(conf.type, p.name, i, gap ? { [gap.col]: gap.set } : {}); }
   if (rm !== undefined) { conf.items.splice(Number(rm), 1); renderProg(); }
   else if (act === 'resetplan') {
     data.lib.plan.week = { id: 'week', reset: true, updatedAt: Date.now() };
     closeConf(true);
   } else if (t === 'goal') {
     const g = id ? goalDef(id) : { name: '', type: typeIds().find(x => shown(x) && typeDef(x).fields.includes('duration')), unit: 'min', period: 'day', perWeek: 7, first: 5, step: 1, every: 'week', max: null, start: today(), end: null };
-    conf = { ...g, t, key: id || null, on: !g.off };
+    conf = { ...g, t, key: id || null, on: !g.off, first: g.first || '', parts: (g.parts || []).map(p => ({ ...p, max: p.max ?? '' })) };
     renderProg(); scrollTo(0, 0);
   } else if (t === 'metric') {
     const m = id ? metricDef(id) : { name: '', unit: '', better: 'high' };

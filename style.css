@@ -143,3 +143,7 @@ table.sets button{padding:6px 8px;font-size:12px}
 #duration::placeholder,#effort::placeholder{color:var(--mut);opacity:.8}
 .chips button.add{color:var(--acc);border-color:var(--acc);border-style:dashed}
 #lib>button.small{margin:12px 0 0;padding:6px 10px;font-size:13px}
+.target{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 0;font-size:15px;border-top:1px solid var(--line)}
+.target.ok{color:var(--acc)}.target span:last-of-type{font-variant-numeric:tabular-nums}
+.target progress{grid-column:1/-1;height:8px}
+.ex>p.full{margin:4px 0 0}

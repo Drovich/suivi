@@ -280,9 +280,12 @@ function draftForm() {
     ${builtin && saved(part, d.cat, d.key) ? '<button type="button" class="ghost wide" data-act="reset">Revenir à l’original</button>' : ''}
     ${d.key != null && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
 }
+const exoDraft = (cat, key) => ({ video: '', desc: '', tips: '', ...(key ? exInfo(cat, key) : {}), t: 'exo', cat, key, name: key || '',
+  cols: { ...exCols(cat, key || '') }, tempo: tempoOf(cat, key || ''), rest: restOf(cat, key || ''), muscles: { ...musclesOf(cat, key || '') }, max: key ? maxList(cat, key).pop()?.value : undefined });
 function closeDraft(added) {
-  const back = draft.back && draft.cat === type;
+  const back = draft.back && draft.cat === type, { part } = draft;
   draft = null;
+  if (part !== undefined && conf?.t === 'goal') { if (added && conf.parts[part]) conf.parts[part].name = added; return show('prog'); }
   if (back) { if (added) { moves.push(newMove(added)); drawMoves(); } return show('add'); }
   renderLib(); scrollTo(0, 0);
 }
@@ -325,10 +328,7 @@ $('lib').addEventListener('click', ev => {
   if (b.dataset.edittype !== undefined) return editType(libCat, { lib: true });
   if (edit || b.dataset.new) {
     const t = edit || b.dataset.new, key = edit ? name : null;
-    draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] }
-      : { t, cat: libCat, key, name: key || '', video: '', desc: '', tips: '', ...(key ? exInfo(libCat, key) : {}) };
-    draft.name = key || '';
-    if (t === 'exo') Object.assign(draft, { cols: { ...exCols(libCat, key || '') }, tempo: tempoOf(libCat, key || ''), rest: restOf(libCat, key || ''), muscles: { ...musclesOf(libCat, key || '') }, max: key ? maxList(libCat, key).pop()?.value : undefined });
+    draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] } : exoDraft(libCat, key);
     renderLib(); scrollTo(0, 0);
   } else if (rm !== undefined) { draft.ex.splice(Number(rm), 1); renderLib(); }
   else if (act === 'save') saveDraft();
@@ -515,7 +515,7 @@ for (const name of ['input', 'click']) $('zones').addEventListener(name, ev => {
 function showPlan() {
   const date = $('date').value;
   if (!date) return $('plan').textContent = '';
-  if (type !== 'tractions') return $('plan').textContent = activeGoals().filter(g => g.type === type && goalTarget(g, date)).map(g => goalLine(g, date)).join(' ');
+  if (type !== 'tractions') return $('plan').textContent = activeGoals().filter(g => g.type === type && goalState(g, date).list.length).map(g => goalLine(g, date)).join(' ');
   const w = weekInfo(date);
   $('plan').textContent = `${w.before ? 'Avant le début · aperçu ' : ''}${w.row.label}${w.future ? ' (si tout est validé d’ici là)' : ''} : ${w.row.reps} reps à +${w.load} kg, ${w.row.grip.toLowerCase()} · vendredi : ${w.row.friday.toLowerCase()}`;
 }

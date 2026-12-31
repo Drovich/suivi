@@ -81,7 +81,7 @@ function curves() {
   if (shown('reveil')) for (const z of typeDef('reveil').zones) add('wake:' + z, 'Douleurs au réveil', `${zoneName(z)} au réveil`, { pain: true, points: () => painPoints(z, true) });
   for (const z of zoneKeys()) add('pain:' + z, 'Douleurs, maximum du jour', `${zoneName(z)} (max du jour)`, { pain: true, points: () => painPoints(z, false) });
   for (const m of activeMetrics()) add('metric:' + m.id, 'Mesures', m.name, { unit: m.unit, better: m.better, points: () => values(m.id).map(v => [v.date, v.value]) });
-  for (const g of activeGoals()) add('goal:' + g.id, 'Objectifs (fait et visé)', `${g.name}, objectif`, { unit: g.unit === 'min' ? 'min' : '', zero: true, both: () => goalPoints(g) });
+  for (const g of activeGoals()) for (const x of subGoals(g)) add('goal:' + g.id + (x.ex ? `:${x.ex}:${x.unit}` : ''), 'Objectifs (fait et visé)', x.ex ? `${g.name} : ${x.ex} (${EX_WORDS[x.unit]})` : `${g.name}, objectif`, { unit: x.unit === 'min' ? 'min' : x.ex ? EX_WORDS[x.unit] : '', zero: true, both: () => goalPoints(x) });
   for (const t of typeIds().filter(t => shown(t) && t !== 'reveil')) {
     add('count:' + t, 'Séances par semaine', `${typeName(t)} : séances par semaine`, { zero: true, points: () => weekly(e => e.type === t, () => 1) });
     if (typeDef(t).fields.includes('duration')) add('min:' + t, 'Minutes par semaine', `${typeName(t)} : minutes par semaine`, { unit: 'min', zero: true, points: () => weekly(e => e.type === t && e.duration, e => e.duration) });
