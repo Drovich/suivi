@@ -57,9 +57,10 @@ function drawRuns() {
     if ($('setsec').value === '') $('setsec').value = current()?.series?.at(-1)?.p ?? tempoOf('renfo', type === 'pompes' ? 'Pompes' : '');
     if ($('setq').value === '') $('setq').value = current()?.q ?? live().find(e => e.type === type && e.q)?.q ?? (type === 'pompes' ? saved('exercises', 'renfo', 'Pompes')?.rest : null) ?? '';
   }
-  for (const box of document.querySelectorAll('.run')) {
-    const x = box.dataset.k === 'main' && !main ? null : target(box.dataset.k);
-    if (!x) continue;
+  const boxes = [...document.querySelectorAll('.run')].map(box => [box, box.dataset.k === 'main' && !main ? null : target(box.dataset.k)]).filter(([, x]) => x);
+  // Un seul gros chrono : la série en cours, sinon le repos depuis la dernière série faite. Ailleurs, une petite ligne.
+  const busy = boxes.some(([, x]) => stored(DEBUT)[x.key]), latest = Math.max(0, ...boxes.map(([, x]) => x.list.at(-1)?.t || 0));
+  for (const [box, x] of boxes) {
     const start = stored(DEBUT)[x.key], last = x.list.at(-1), now = Date.now(), live_ = box.querySelector('[data-live]');
     let text = '', cls = '';
     if (start) {
@@ -67,8 +68,9 @@ function drawRuns() {
       text = `Série en cours ${clock(now - start)}` + (goal ? ` / ${clock(goal * 1000)}${x.sides > 1 ? ' (les 2 côtés)' : ''}` : '');
       if (goal) cls = now - start >= goal * 1000 ? 'reached' : 'wait';
     } else if (last && now - last.t < REPOS_MAX) {
-      text = `Repos ${clock(now - last.t)}` + (x.q ? ` / ${clock(x.q * 1000)}` : '');
-      if (x.q) cls = now - last.t >= x.q * 1000 ? 'reached' : 'wait';
+      const aside = busy || last.t !== latest, reached = x.q && now - last.t >= x.q * 1000;
+      text = `${aside ? 'récup' : 'Repos'} ${clock(now - last.t)}` + (x.q ? ` / ${clock(x.q * 1000)}` : '');
+      cls = aside ? 'aside' + (reached ? ' reached' : '') : x.q ? reached ? 'reached' : 'wait' : '';
     }
     live_.textContent = text;
     live_.className = 'live ' + cls;
