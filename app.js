@@ -451,8 +451,10 @@ function prefill() {
     $('load').value = k === 'lourd' && t ? Math.max(0, t.load - 10) : '';
   }
 }
+let dirty = false; // saisie commencée et pas encore enregistrée
 function reset() {
   editing = null;
+  dirty = false;
   $('form').reset();
   for (const id of ['duration', 'psets', 'preps']) $(id).dataset.auto = '';
   $('zones').innerHTML = '';

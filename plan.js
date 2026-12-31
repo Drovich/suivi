@@ -360,6 +360,28 @@ $('prog').addEventListener('click', ev => {
   }
 });
 
+/* ---------- flèche retour du téléphone ---------- */
+for (const ev of ['input', 'change']) $('form').addEventListener(ev, () => { dirty = true; });
+for (const id of ['templates', 'exlist', 'moves']) $(id).addEventListener('click', ev => { if (ev.target.closest('button')) dirty = true; });
+let guard = !!history.state?.suivi;
+// Le navigateur ignore les entrées d'historique ajoutées sans geste : on arme à l'appui.
+const armBack = () => { if (!guard) { history.pushState({ suivi: 1 }, ''); guard = true; } };
+for (const ev of ['pointerup', 'keydown']) addEventListener(ev, armBack, true);
+addEventListener('popstate', () => {
+  guard = false;
+  document.activeElement?.blur();
+  const tab = ['add', 'week', 'log', 'lib', 'prog', 'set'].find(t => !$('tab-' + t).hidden);
+  if (tab === 'prog' && conf) closeConf();
+  else if (tab === 'lib' && draft) closeDraft();
+  else if (tab !== 'add') show('add');
+  else if (editing || dirty) {
+    reset();
+    $('msg').textContent = 'Saisie annulée.';
+    setTimeout(() => $('msg').textContent = '', 2500);
+  } else return history.back(); // rien à annuler : on laisse sortir
+  armBack();
+});
+
 reset(); render(); fillSettings(); sync();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
