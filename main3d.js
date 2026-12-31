@@ -26,9 +26,9 @@ const MAINS = {
   'Extension du poignet': { de: { pro: 90, flex: 45 }, a: { flex: -50 }, vue: [-62, 14], texte: 'Paume vers le bas : le dos de la main remonte, l’avant-bras reste posé.' },
   'Ouverture des doigts': { de: { dir: [0, 1, 0], pro: -90, poing: 32, ecart: 0 }, a: { poing: 4, ecart: 13 }, vue: [16, 10], doigts: true, texte: `Les doigts et le pouce s’écartent contre l’élastique. ${PAUME}` },
   'Élastique rising': { de: { rad: -28 }, a: { rad: 24 }, vue: [-62, 10], texte: 'La main monte côté pouce, l’avant-bras ne tourne pas et ne bouge pas.' },
-  'Élastique pronation haute': { de: { dir: [0, 1, 0.45], pro: -20 }, a: { pro: 75 }, vue: [-34, 14], bras: true, texte: `Main près du visage : l’avant-bras est presque vertical et tourne. ${PAUME}` },
-  'Élastique pronation moyenne': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, texte: `Coude à 90° : l’avant-bras est à l’horizontale et tourne. ${PAUME}` },
-  'Élastique pronation basse': { de: { dir: [0, -1, 0.5], pro: -20 }, a: { pro: 85 }, vue: [-34, 8], bras: true, texte: `Bras presque tendu : l’avant-bras pointe vers le sol et tourne. ${PAUME}` },
+  'Élastique pronation haute': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, sangle: 1.0, texte: `La sangle (en orange) passe à la base des doigts. Coude à 90°, seul l’avant-bras tourne. ${PAUME}` },
+  'Élastique pronation moyenne': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, sangle: 0.5, texte: `La sangle (en orange) passe au milieu de la paume. Coude à 90°, seul l’avant-bras tourne. ${PAUME}` },
+  'Élastique pronation basse': { de: { pro: -20 }, a: { pro: 85 }, vue: [-34, 20], bras: true, sangle: -0.08, texte: `La sangle (en orange) passe au poignet. Coude à 90°, seul l’avant-bras tourne. ${PAUME}` },
 };
 // Un pavé qui peut s'amincir : centre du départ, axe et longueur, largeurs (a) et épaisseurs (b) aux deux bouts.
 function pave(out, p, u, len, a, b, wa, wb, la, lb, tag) {
@@ -59,6 +59,11 @@ function scene(m, k) {
   const ht = V.turn(t, h.map(v => -v), s.rad); h = V.turn(h, t, s.rad);
   const W = 0.42;
   pave(out, poignet, h, 0.95, ht, hn, 0.3, 0.15, W, 0.16, 'paume');
+  if (m.sangle != null) {
+    const q = Math.max(0, m.sangle / 0.95), wa = 0.3 + (W - 0.3) * q + 0.07;
+    pave(out, V.add(poignet, h, m.sangle - 0.09), h, 0.18, ht, hn, wa, 0.23, wa, 0.23, 'sangle');
+    out.slice(-6).forEach(f => { f.tag = 'sangle'; });
+  }
   const bouts = [];
   [0.32, 0.11, -0.1, -0.31].forEach((off, i) => {
     const base = V.add(V.add(poignet, h, 0.95), ht, off), e = (1.5 - i) * s.ecart, len = [0.44, 0.5, 0.46, 0.36][i];
@@ -92,7 +97,7 @@ function peindre(cv, m, k, vue) {
   const { out, anneau } = scene(m, k), jour = V.norm([-0.35, 0.7, 0.65]);
   const faces = out.map(f => ({ ...f, r: rot(f.n), z: f.pts.reduce((v, p) => v + rot(p)[2], 0) / f.pts.length })).filter(f => f.r[2] > -0.02).sort((a, b) => a.z - b.z);
   for (const f of faces) {
-    const l = 0.55 + 0.45 * Math.max(0, V.dot(f.r, jour)), c = (f.tag === 'paume' ? acc : f.tag === 'loin' ? loin : peau).map(v => Math.round(v * l));
+    const l = 0.55 + 0.45 * Math.max(0, V.dot(f.r, jour)), c = (f.tag === 'sangle' ? [216, 90, 48] : f.tag === 'paume' ? acc : f.tag === 'loin' ? loin : peau).map(v => Math.round(v * l));
     g.beginPath(); f.pts.forEach((p, i) => { const [x, y] = xy(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath();
     g.fillStyle = g.strokeStyle = `rgb(${c})`; g.lineWidth = 1; g.fill(); g.stroke();
   }

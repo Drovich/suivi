@@ -42,13 +42,14 @@ function corps({ hip, lean = 0, head, mains = [], pieds = [], face = false, hot 
 const dessin = (label, h, body, haut = 0) => `<svg class="schema" viewBox="0 ${haut} 380 ${h - haut}" role="img" aria-label="${label}"><defs><marker id="pointe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arr" d="M2 1L8 5L2 9"/></marker></defs>${body}</svg>`;
 const deux = (y, a = 'Départ', b = 'Arrivée') => mot(100, y, a, 'middle') + mot(285, y, b, 'middle');
 const vers = y => fleche(`M172 ${y}H206`);
-// Hauteur de la main : la position demandée en trait plein, les deux autres en pointillé.
-const HAUTEURS = [[226, 58, 1, 'Haute : main au visage'], [218, 100, 1, 'Moyenne : coude à 90°'], [208, 124, 1, 'Basse : bras presque tendu']];
-function hauteur(n) {
-  const sh = [190, 76];
-  return dessin(HAUTEURS[n][3], 236, sol(214, 120, 330) + HAUTEURS.map(([x, y, c], i) => { const [e, m] = plie(sh, [x, y], BRAS, c); return i === n ? '' : trait('lead', sh, e, m) + rond(m, 5, 'lead'); }).join('')
-    + corps({ hip: [190, 128], pieds: [[196, 210], [180, 210]], mains: [HAUTEURS[n].slice(0, 3)], hot: ['avant0'] }) + rond(plie(sh, HAUTEURS[n], BRAS, 1)[1], 6, 'hot')
-    + HAUTEURS.map(([, , , t], i) => `<text x="254" y="${[60, 108, 134][i]}" class="${i === n ? 'fort' : 'pale'}">${t.split(' : ')[0]}</text>`).join('') + mot(190, 232, HAUTEURS[n][3].split(' : ')[1], 'middle'), 34);
+// Placement de la sangle sur la main : la position demandée en orange, les deux autres en pointillé.
+const PLACES = [[62, 'Haute', 'à la base des doigts'], [112, 'Moyenne', 'au milieu de la paume'], [176, 'Basse', 'au poignet']];
+function sangle(n) {
+  const main = gris('M150 210V156L126 128Q116 112 128 106Q138 102 150 120L152 70V34Q152 22 162 22T172 34V68V22Q172 10 182 10T192 22V68V26Q192 14 202 14T212 26V70V42Q212 30 221 30T230 42V128Q230 148 214 162V210', 3);
+  return dessin(`Main droite ouverte, paume face à toi : la sangle passe ${PLACES[n][2]}`, 232, `<g transform="translate(364 0) scale(-1 1)">${main}</g>`
+    + PLACES.map(([y], i) => i === n ? '' : trait('lead', [142, y], [240, y])).join('') + trait('hot', [140, PLACES[n][0]], [242, PLACES[n][0]])
+    + PLACES.map(([y, t], i) => `<text x="254" y="${y + 4}" class="${i === n ? 'fort' : 'pale'}">${t}</text>`).join('')
+    + mot(190, 228, `Sangle ${PLACES[n][2]}`, 'middle'));
 }
 
 const SCHEMAS = {
@@ -146,9 +147,9 @@ const SCHEMAS = {
   'Hammer curl': dessin('Haltère pouce vers le haut, le coude reste près du corps', 246, sol(214)
     + [[90, [102, 128, -1]], [275, [304, 80, -1]]].map(([x, m]) => corps({ hip: [x, 128], pieds: [[x + 4, 210], [x - 8, 210]], mains: [m], hot: ['bras0'] }) + (x < 100 ? gris(`M${m[0] - 12} ${m[1] + 4}H${m[0] + 14}`, 9) : gris(`M${m[0] - 6} ${m[1] - 14}L${m[0] + 6} ${m[1] + 10}`, 9))).join('')
     + vers(110) + deux(236, 'Pouce vers l’avant', 'Pouce vers toi')),
-  'Élastique pronation haute': hauteur(0),
-  'Élastique pronation moyenne': hauteur(1),
-  'Élastique pronation basse': hauteur(2),
+  'Élastique pronation haute': sangle(0),
+  'Élastique pronation moyenne': sangle(1),
+  'Élastique pronation basse': sangle(2),
 };
 
 // Replié au départ : on lit d'abord la description et les conseils.
