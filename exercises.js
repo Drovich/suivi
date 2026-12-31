@@ -55,10 +55,12 @@ const DESCRIPTIONS = {
 /* ---------- étirements : grand écart et mobilité d'épaule ---------- */
 // Pour ces exercices, la deuxième case est une tenue en secondes (ou des répétitions pour les mouvements).
 const TENUE = '2 fois 45 s par côté, respiration lente, sans à-coups. Une tension nette mais jamais de douleur vive.';
-EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur'];
+EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur', 'Pince debout', 'Pince assise', 'Montée de pied sans les mains', 'Rocking pied haut', 'Squat profond', 'Pont', 'Dead hang'];
 TEMPLATES.etirements = {
   'Écart avant-arrière': [['Fente basse', 2, 45], ['Demi grand écart', 2, 45], ['Écart avant-arrière soutenu', 2, 30]],
   'Écart facial': [['Fente latérale', 2, 8], ['Grenouille', 2, 45], ['Écart assis', 2, 45]],
+  'Head to toes': [['Demi grand écart', 1, 45], ['Pince debout', 2, 45], ['Pince assise', 2, 45]],
+  'Pied haut': [['Fente latérale', 1, 8], ['Grenouille', 1, 45], ['Montée de pied sans les mains', 2, 5], ['Rocking pied haut', 3, 3]],
   'Épaules': [['Passage d’épaules', 2, 10], ['Ouverture au mur', 2, 45], ['Anges au mur', 2, 10]],
 };
 Object.assign(DESCRIPTIONS, {
@@ -68,6 +70,13 @@ Object.assign(DESCRIPTIONS, {
   'Écart assis': ['Assis jambes tendues et ouvertes, genoux et orteils vers le plafond. Bascule le bassin vers l’avant, dos long, et avance les mains devant toi.', TENUE + ' Assieds-toi sur un coussin si le dos s’arrondit.'],
   'Écart avant-arrière soutenu': ['Les mains sur deux chaises ou des blocs, glisse le pied avant vers l’avant et le genou arrière vers l’arrière, bassin de face. Descends seulement tant que tu contrôles et que tu peux remonter seul.', '2 fois 30 s par côté, après les deux étirements précédents. Jamais à froid, sans rebond.'],
   'Fente latérale': ['Debout jambes très écartées, plie un genou et descends vers ce côté, l’autre jambe tendue. Passe d’un côté à l’autre lentement : c’est l’échauffement actif de l’écart facial.', '2 fois 8 passages lents. Tiens un support au début, talon de la jambe pliée au sol.'],
+  'Pince debout': ['Debout, bascule depuis les hanches et laisse le buste descendre, genoux un peu fléchis au début. Tends les jambes peu à peu en gardant le ventre près des cuisses.', '2 fois 45 s, nuque relâchée. Remonte lentement.'],
+  'Pince assise': ['Assis jambes tendues et serrées, avance le ventre vers les cuisses, puis la poitrine : la tête vient en dernier. Attrape tibias ou pieds, ou passe une sangle.', '2 fois 45 s. Allonge le dos au lieu de tirer la tête. Arrête si le bas du dos fait mal ou si une douleur file dans la jambe.'],
+  'Montée de pied sans les mains': ['Mains posées sur un mur, monte un pied le plus haut possible, genou devant puis ouvert sur le côté, sans l’aider avec les mains. Tiens 3 s et redescends lentement.', '2 fois 5 par jambe, gainé, sans enrouler le bas du dos.'],
+  'Rocking pied haut': ['Pose un talon sur un support haut et stable (table solide, plan de travail bas, plot). Amène le bassin au-dessus du pied, puis lève-toi sur cette jambe en te tenant si besoin. Redescends en contrôlant.', '3 fois 3 par jambe, échauffé, genou dans l’axe du pied. Monte la hauteur seulement quand la descente est propre.'],
+  'Squat profond': ['Pieds largeur d’épaules, descends le plus bas possible talons au sol, coudes à l’intérieur des genoux.', '2 fois 45 s. Tiens un montant de porte si tu bascules en arrière.'],
+  'Pont': ['Sur le dos, pieds près des fesses. Demi-pont : monte le bassin. Pont complet : mains à côté des oreilles, pousse jusqu’à tendre les bras.', 'Commence par le demi-pont. Le pont complet charge beaucoup les poignets : attends qu’ils soient tranquilles.'],
+  'Dead hang': ['Suspendu à la barre, bras tendus. Actif : épaules tirées vers le bas, loin des oreilles. Passif : épaules relâchées.', '2 fois 20 à 30 s, pieds au sol au début. Ça charge la poigne : évite les jours lourds et arrête si l’épaule ou le coude protestent.'],
   'Passage d’épaules': ['Debout, un bâton ou un élastique tenu très large : passe-le bras tendus de devant les cuisses jusque derrière le dos, puis reviens.', '2 fois 10 répétitions lentes. Resserre la prise seulement quand le mouvement est facile. Arrête si l’épaule pince.'],
   'Ouverture au mur': ['Avant-bras contre un mur ou un cadre de porte, coude à hauteur d’épaule : tourne le buste à l’opposé pour ouvrir la poitrine et l’avant de l’épaule.', TENUE + ' Après la table, reste très doux si l’épaule ou le coude sont sensibles.'],
   'Anges au mur': ['Dos, tête et bas du dos contre le mur, bras en chandelier : fais glisser les bras vers le haut puis redescends sans décoller.', '2 fois 10 répétitions lentes, sans cambrer. Ne force pas l’amplitude.'],

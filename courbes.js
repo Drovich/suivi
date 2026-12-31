@@ -2,9 +2,9 @@
 /* ---------- mesures : ce qu'on relève de temps en temps ---------- */
 const SPLIT_HELP = 'Hauteur du bassin au-dessus du sol, après le même échauffement, sans forcer. Une fois par mois suffit.';
 const METRICS0 = {
-  splitf: { id: 'splitf', name: 'Grand écart facial', unit: 'cm du sol', better: 'low', help: SPLIT_HELP },
-  splitl: { id: 'splitl', name: 'Grand écart, jambe gauche devant', unit: 'cm du sol', better: 'low', help: SPLIT_HELP },
-  splitr: { id: 'splitr', name: 'Grand écart, jambe droite devant', unit: 'cm du sol', better: 'low', help: SPLIT_HELP },
+  splitf: { id: 'splitf', name: 'Grand écart facial', unit: 'cm du sol', better: 'low', help: SPLIT_HELP, off: true },
+  splitl: { id: 'splitl', name: 'Grand écart, jambe gauche devant', unit: 'cm du sol', better: 'low', help: SPLIT_HELP, off: true },
+  splitr: { id: 'splitr', name: 'Grand écart, jambe droite devant', unit: 'cm du sol', better: 'low', help: SPLIT_HELP, off: true },
 };
 const metricDef = id => ({ ...METRICS0[id], ...custom('metrics', id) });
 const metricIds = () => allIds('metrics', METRICS0);
@@ -50,7 +50,7 @@ $('measurebox').addEventListener('click', ev => {
 });
 
 /* ---------- courbes au choix ---------- */
-const DEFAULT_CURVES = ['wake:arm', 'wake:elbow', 'wake:wrist', 'metric:splitf', 'metric:splitl', 'metric:splitr'];
+const DEFAULT_CURVES = ['wake:arm', 'wake:elbow', 'wake:wrist'];
 const curveList = () => custom('plan', 'charts')?.list || DEFAULT_CURVES;
 // Valeur la plus haute de chaque jour.
 function painPoints(zone, wakeOnly) {

@@ -197,9 +197,10 @@ function saveMetric() {
   const c = conf, name = c.name.trim();
   if (!name) return void ($('confmsg').textContent = 'Donne un nom.');
   const id = c.key || 'metric_' + newId();
+  const added = !c.key || (metricDef(id).off && c.on);
   data.lib.metrics[id] = { id, name, unit: c.unit.trim(), better: c.better, off: !c.on, help: METRICS0[id]?.help || '', updatedAt: Date.now() };
   // Une nouvelle mesure apparaît tout de suite dans les courbes.
-  if (!c.key) data.lib.plan.charts = { id: 'charts', list: [...curveList(), 'metric:' + id], updatedAt: Date.now() };
+  if (added) data.lib.plan.charts = { id: 'charts', list: [...curveList().filter(k => k !== 'metric:' + id), 'metric:' + id], updatedAt: Date.now() };
   closeConf(true);
 }
 function renderRows() {

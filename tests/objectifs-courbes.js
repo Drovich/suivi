@@ -26,7 +26,8 @@ let big=false,rawReads=0;
  // lundi 4 janvier : 5 min, depuis la semaine type et en un appui
  await at('2027-01-04T08:00:00');await q.reload();await tab('week');await q.screenshot({path:'week.png',fullPage:true});w=await txt('#week');assert(w.includes('0 / 5 min')&&w.includes('Cette semaine : 0 / 5 jours')&&w.includes('Lundi'),w);
  await q.click('[data-plan="0"]');assert(await q.locator('#tab-add').isVisible());assert((await q.getAttribute('[data-type=renfo]','class')).includes('on'));assert((await txt('#exlist')).includes('Rotation externe'));
- await tab('add');await q.click('[data-type=etirements]');assert.equal(await q.inputValue('#duration'),'5');assert((await txt('#plan')).includes('Objectif du jour : 5 min'));
+ await tab('add');await q.click('[data-type=etirements]');assert.equal(await q.inputValue('#duration'),'5');
+ for(const n of ['Écart facial','Head to toes','Pied haut','Épaules'])assert.equal(await q.locator(`[data-tpl="${n}"]`).count(),1,n);assert((await txt('#plan')).includes('Objectif du jour : 5 min'));
  await q.click('[data-type=bloc]');assert.equal(await q.inputValue('#duration'),'');await q.click('[data-type=etirements]');await q.click('[data-tpl="Écart avant-arrière"]');assert((await txt('#exlist')).includes('Sec./reps'));assert.equal(await val('reps',0),'45');await q.screenshot({path:'stretch.png',fullPage:true});
  await q.fill('#duration','2');await q.click('#save');await tab('week');await q.click('text=J’ai fait les 3 min restantes');w=await txt('#week');assert(w.includes('5 / 5 min')&&w.includes('Cette semaine : 1 / 5 jours'),w);
  for(const d of ['05','06','07','08']){await at(`2027-01-${d}T08:00:00`);await q.reload();await tab('week');await q.click('text=J’ai fait les 5 min restantes');}
@@ -52,7 +53,9 @@ let big=false,rawReads=0;
  // gros fichier : le contenu est demandé à part
  big=true;await at('2027-01-15T19:00:00');await tab('add');await q.click('[data-type=reveil]');await q.fill('#arm','2');await q.click('#save');await q.waitForTimeout(800);assert((await txt('#sync')).startsWith('synchronisé'),await txt('#sync'));assert(rawReads>0);assert(Object.values(JSON.parse(remote).entries).some(e=>e.arm===2));
  // mesures et courbes
- big=false;await at('2027-02-01T09:00:00');await q.reload();await tab('log');let c=await txt('#chart');assert(c.includes('au réveil')&&c.includes('Grand écart facial')&&c.includes('Pas encore de données'),c);
+ big=false;await at('2027-02-01T09:00:00');await q.reload();await tab('log');assert(!(await txt('#chart')).includes('Grand écart'));assert(await q.locator('#measurebox').isHidden());
+ let m=0;for(const id of ['splitf','splitl','splitr']){await at(`2027-02-01T09:0${++m}:00`);await tab('prog');await q.click(`[data-conf=metric][data-id=${id}]`);await q.check('[data-c=on]');await q.click('[data-act=save]');}
+ await tab('log');let c=await txt('#chart');assert(c.includes('au réveil')&&c.includes('Grand écart facial')&&c.includes('Pas encore de données'),c);
  await q.click('#measurebox summary');await q.click('[data-measure]');assert((await txt('#mmsg')).includes('au moins une'));
  await q.fill('[data-m=splitf]','30');await q.fill('[data-m=splitl]','25');await q.click('[data-measure]');
  await at('2027-03-01T09:00:00');await q.reload();await tab('log');await q.click('#measurebox summary');await q.fill('[data-m=splitf]','26.5');await q.click('[data-measure]');
