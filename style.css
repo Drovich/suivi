@@ -137,3 +137,7 @@ table.sets button{padding:6px 8px;font-size:12px}
 .mweeks{width:100%;display:block;margin-top:4px}
 .mweeks line{stroke:var(--mut);stroke-dasharray:4 3;opacity:.6}.mweeks text{fill:var(--mut);font-size:10px}
 .mtargets{margin-top:10px}.mtargets>summary{color:var(--acc);font-size:14px}
+.slide{touch-action:pan-y;cursor:pointer}
+.slide input{display:block}
+@media (pointer:coarse){.slide input{pointer-events:none}}
+#duration::placeholder,#effort::placeholder{color:var(--mut);opacity:.8}

@@ -443,10 +443,35 @@ function drawZones(extra = []) {
   const list = [...new Set([...typeDef(type).zones, ...extra])];
   $('zones').innerHTML = list.map(id => `<div class="scale">
     <label for="${esc(id)}">${esc(zoneName(id) + (id === 'arm' ? (type === 'reveil' ? ' au réveil' : ' à la fin') : ''))} <output id="${esc(id)}-out" for="${esc(id)}"></output></label>
-    <input type="range" id="${esc(id)}" min="0" max="10" step="0.1" value="0">
+    <div class="slide"><input type="range" id="${esc(id)}" min="0" max="10" step="0.1" value="0"></div>
     <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div></div>`).join('');
   for (const id of list) setScale(id, id in kept ? kept[id] : id === 'arm' ? null : 0);
 }
+// Au doigt, la case ne reçoit pas le toucher (style.css) : on attend de savoir si le geste est horizontal, vertical ou un simple appui.
+let slide = null, scrolled = 0;
+addEventListener('scroll', () => { scrolled = Date.now(); }, { passive: true });
+function slideTo(input, x) {
+  const r = input.getBoundingClientRect(), k = Math.min(1, Math.max(0, (x - r.left - 15) / (r.width - 30)));
+  input.value = k * 10;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+$('zones').addEventListener('pointerdown', ev => {
+  const box = ev.target.classList.contains('slide') ? ev.target : null;
+  // Un appui qui sert à arrêter le défilement ne compte pas.
+  slide = box && Date.now() - scrolled > 200 ? { box, input: box.firstElementChild, id: ev.pointerId, x: ev.clientX, y: ev.clientY, on: false } : null;
+});
+$('zones').addEventListener('pointermove', ev => {
+  if (!slide || ev.pointerId !== slide.id) return;
+  const dx = Math.abs(ev.clientX - slide.x), dy = Math.abs(ev.clientY - slide.y);
+  if (!slide.on) {
+    if (dy > 8 && dy >= dx) return void (slide = null);
+    if (dx <= 8) return;
+    slide.on = true; slide.box.setPointerCapture(ev.pointerId);
+  }
+  slideTo(slide.input, ev.clientX);
+});
+$('zones').addEventListener('pointerup', ev => { if (slide && ev.pointerId === slide.id) slideTo(slide.input, ev.clientX); slide = null; });
+$('zones').addEventListener('pointercancel', () => { slide = null; });
 for (const name of ['input', 'click']) $('zones').addEventListener(name, ev => {
   if (ev.target.type !== 'range') return;
   ev.target.dataset.unset = ''; $('msg').textContent = ''; showScale(ev.target.id);
@@ -462,7 +487,7 @@ function showPlan() {
 const propose = (id, v) => { if ($(id).value !== '' && !$(id).dataset.auto) return; $(id).value = v; $(id).dataset.auto = v === '' ? '' : '1'; };
 for (const id of ['duration', 'psets', 'preps']) $(id).addEventListener('input', () => { $(id).dataset.auto = ''; });
 function prefill() {
-  showPlan(); drawChrono();
+  showPlan(); drawChrono(); showGuesses();
   if (editing || !$('date').value) return;
   for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
   const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));
@@ -661,7 +686,7 @@ const flags = g => zoneKeys().filter(z => z !== 'arm' && flagged(g, z)).map(z =>
 function renderLog() {
   $('testsbox').hidden = !shown('tractions');
   renderMeasures();
-  renderCurves(); renderMuscles();
+  renderCurves(); renderCharge(); renderMuscles();
   const done = live().filter(e => e.type === 'tractions' && e.kind === 'test').reverse();
   $('tests').innerHTML = (done.length ? `<table><tr><th>Date</th><th>Prise</th><th>Max</th></tr>${done.map(e => `<tr><td>${esc(fr(e.date))}</td><td>${esc(e.grip)}</td><td>+${esc(e.load)}</td></tr>`).join('')}</table>` : '<p class="mut">Aucun test pour l’instant.</p>')
     + `<p class="mut">Attendu pour viser +50 (départ supposé +28) :</p><table><tr><th>Période 2027</th><th>Pronation</th><th>Neutre</th><th>Large</th></tr>${EXPECTED.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;

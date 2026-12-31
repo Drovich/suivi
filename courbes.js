@@ -86,6 +86,7 @@ function curves() {
     add('count:' + t, 'Séances par semaine', `${typeName(t)} : séances par semaine`, { zero: true, points: () => weekly(e => e.type === t, () => 1) });
     if (typeDef(t).fields.includes('duration')) add('min:' + t, 'Minutes par semaine', `${typeName(t)} : minutes par semaine`, { unit: 'min', zero: true, points: () => weekly(e => e.type === t && e.duration, e => e.duration) });
   }
+  add('charge', 'Charge', 'Charge par semaine', { zero: true, points: () => { const list = live(); return weekly(e => e.type !== 'reveil', e => loadOf(e, list)); } });
   if (shown('tractions')) {
     add('pullreps', 'Tractions', 'Tractions : reps de volume par semaine', { zero: true, points: () => weekly(e => e.type === 'tractions' && e.kind === 'volume', e => volume(e)) });
     for (const g of ['Pronation', 'Neutre', 'Large', 'Supination']) add('test:' + g, 'Tractions', `Test max ${g.toLowerCase()}`, { unit: 'kg de lest', better: 'high',

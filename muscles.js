@@ -24,7 +24,7 @@ const MUSCLES_EX = {
   'Pince debout': P('ischios', 'lombaires mollets'), 'Pince assise': P('ischios', 'lombaires'), 'Montée de pied sans les mains': P('', 'adduct fessiers ischios'),
   'Rocking pied haut': P('fessiers', 'adduct ischios'), 'Squat profond': P('', 'adduct mollets fessiers'), 'Pont': P('flechH', 'epaules abdos'), 'Dead hang': P('dorsaux epaules'),
   // séances sans liste d'exercices
-  'Tractions': P('dorsaux biceps', 'hautdos doigts'), 'Bloc': P('doigts', 'dorsaux biceps abdos'),
+  'Tractions': P('dorsaux biceps', 'hautdos doigts'), 'Bloc': P('doigts', 'dorsaux biceps abdos'), 'Bras de fer': P('pronat flechP doigts biceps', 'dorsaux deviat pecs epaules'),
 };
 const musclesOf = (cat, name) => saved('exercises', cat, name)?.muscles ?? MUSCLES_EX[name] ?? {};
 function musclesText(cat, name) {
@@ -86,9 +86,15 @@ const WEEKS = 8, STRETCH_GOAL = [5 * 60, 15 * 60], TARGETS0 = ['adduct', 'ischio
 const targets = () => custom('plan', 'stretch')?.list || TARGETS0;
 // Secondes par muscle et par lundi, étirements à part. Un exercice fait par côté compte pour un côté : c'est le temps reçu par le muscle.
 function muscleWeeks() {
-  const out = { stretch: {}, force: {}, heavy: {} };
-  for (const e of live()) {
+  const out = { stretch: {}, force: {}, heavy: {}, guess: {} }, list = live();
+  for (const e of list) {
     const into = out[e.type === 'etirements' ? 'stretch' : 'force'], week = monday(e.date);
+    // Table et blocs non chronométrés : temps d'effort estimé d'après la durée et l'intensité.
+    const active = activeSeconds(e, list);
+    if (active) for (const [m, part] of Object.entries(MUSCLES_EX[e.type === 'bras' ? 'Bras de fer' : 'Bloc'])) for (const to of [out.force, out.guess]) {
+      to[m] ||= {};
+      to[m][week] = (to[m][week] || 0) + active * part;
+    }
     for (const x of listsOf(e)) {
       const muscles = x.key !== 'main' ? musclesOf(e.type, x.label)
         : e.type === 'pompes' ? musclesOf('renfo', 'Pompes') : e.type === 'tractions' ? MUSCLES_EX.Tractions : e.type === 'bloc' ? MUSCLES_EX.Bloc : {};
@@ -128,16 +134,16 @@ function renderMuscles() {
     const shownOnes = Object.keys(MUSCLES).filter(m => (stretch && targets().includes(m)) || of(m).some(v => v));
     const max = Math.max(stretch ? 20 * 60 : 60, ...shownOnes.flatMap(m => of(m).slice(-2)));
     const rows = shownOnes.map(m => {
-      const values = of(m), v = values[WEEKS - 1], k = `m:${kind}:${m}`, heavy = stretch ? null : data_.heavy[m]?.[now];
+      const values = of(m), v = values[WEEKS - 1], k = `m:${kind}:${m}`, heavy = stretch ? null : data_.heavy[m]?.[now], guess = stretch ? 0 : data_.guess[m]?.[now];
       return `<details class="mrow" data-k="${k}" ${open.has(k) ? 'open' : ''}><summary><span>${MUSCLES[m]}</span><b class="${goalClass(v, stretch) ? 'warn' : ''}">${mins(v)}</b>
-        ${weekBar(v, max, stretch)}<small>semaine passée : ${mins(values[WEEKS - 2])}${heavy != null ? ` · dont lourd : ${mins(heavy)}` : ''}</small></summary>${weekHistory(values, weeks, stretch)}<p class="hint">En minutes, par semaine.${heavy != null ? ` Lourd : à ${LOURD} % du max ou plus. Repère pour les tendons : ${TENDON} par semaine.` : ''}</p></details>`;
+        ${weekBar(v, max, stretch)}<small>semaine passée : ${mins(values[WEEKS - 2])}${heavy != null ? ` · dont lourd : ${mins(heavy)}` : ''}${guess ? ` · dont table et bloc : ~${mins(guess)}` : ''}</small></summary>${weekHistory(values, weeks, stretch)}<p class="hint">En minutes, par semaine.${heavy != null ? ` Lourd : à ${LOURD} % du max ou plus. Repère pour les tendons : ${TENDON} par semaine.` : ''}</p></details>`;
     }).join('');
     return `<div class="card"><b>${title}</b><p class="hint">${hint}</p>${rows || '<p class="mut">Pas encore de données.</p>'}
       ${stretch ? `<details class="mtargets" data-k="m:targets" ${open.has('m:targets') ? 'open' : ''}><summary>Groupes visés</summary>${checks('target', Object.entries(MUSCLES), targets())}</details>` : ''}</div>`;
   };
   $('musclebox').innerHTML = '<h2>Par muscle, cette semaine</h2>'
     + block('stretch', 'Étirements', 'Temps par muscle et par côté. Zone visée : 5 à 15 min.')
-    + block('force', 'Sous tension', 'Tractions, pompes, exercices et blocs chronométrés. Un muscle secondaire compte à moitié.');
+    + block('force', 'Sous tension', 'Toutes tes séances. À la table et au bloc, le temps d’effort est estimé avec la durée et l’intensité. Un muscle secondaire compte à moitié.');
 }
 $('musclebox').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? open.add(k) : open.delete(k); }, true);
 $('musclebox').addEventListener('change', ev => {
