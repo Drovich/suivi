@@ -41,11 +41,12 @@ const EPREUVES0 = {
   km10: { name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : aligné sur celui du 5 km.', marks: { h: [3374, 3048, 2793, 2525, 2220, 1770], f: [3906, 3534, 3245, 2944, 2606, 2080] } },
   semi: { name: 'Semi-marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [7361, 6653, 6108, 5550, 4934, 3840], f: [8515, 7720, 7105, 6470, 5763, 4560] } },
   marathon: { name: 'Marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [15750, 14079, 12797, 11491, 10062, 8100], f: [18170, 16336, 14906, 13419, 11748, 9420] } },
-  tractions: { name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [7, 11, 15, 21, 30, 50], f: [1, 4, 8, 12, 19, 35] } },
-  pompes: { name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
-  dips: { name: 'Dips', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [10, 17, 23, 31, 43, 75], f: [1, 7, 12, 18, 29, 57] } },
-  muscleup: { name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
-  pistol: { name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Compte ta jambe la plus faible.', marks: { h: [4, 10, 15, 23, 35, 65], f: [2, 7, 11, 15, 24, 47] } },
+  tractions: { name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'tractions', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge.', marks: { h: [7, 11, 15, 22, 36, 50], f: [1, 4, 8, 13, 21, 35] } },
+  pompes: { name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], age: 'pompes', src: 'Strength Level (S : leur niveau « Élite »). Effet de l’âge : Arscorpus.', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
+  squats: { name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'squats', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [23, 42, 64, 92, 170, 400], f: [12, 29, 47, 72, 145, 330] } },
+  dips: { age: 'dips', name: 'Dips', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [10, 17, 23, 31, 43, 75], f: [1, 7, 12, 18, 29, 57] } },
+  muscleup: { age: 'tractions', name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
+  pistol: { age: 'squats', name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Compte ta jambe la plus faible.', marks: { h: [4, 10, 15, 23, 35, 65], f: [2, 7, 11, 15, 24, 47] } },
   gainage: { name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [4, 5], src: 'Étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.).', marks: { h: [79, 97, 122, 157, 310, 600], f: [48, 63, 84, 108, 225, 480] } },
 };
 for (const id in EPREUVES0) EPREUVES0[id].id = id;
@@ -72,7 +73,9 @@ const DECLIN = {
   force: [0.94, 0.86, 0.76, 0.63], // compétitions de force athlétique depuis 2020
   puissance: [0.92, 0.82, 0.7, 0.57], // estimé : la puissance baisse un peu plus vite que la force
   detente: [0.89, 0.79, 0.66, 0.56], longueur: [0.92, 0.84, 0.76, 0.66], // mêmes tables que les seuils ; 70 ans et plus estimé
-  reps: [0.75, 0.6, 0.5, 0.4], // d'après les tables de pompes par âge
+  // Répétitions : moyenne de la baisse d'un âge à l'autre dans les tables d'Arscorpus. Elles s'arrêtent à « 60 et plus » : 70 ans est prolongé.
+  pompes: [0.77, 0.61, 0.43, 0.3], tractions: [0.71, 0.48, 0.32, 0.2], squats: [0.79, 0.6, 0.42, 0.28],
+  dips: [0.74, 0.55, 0.38, 0.25], reps: [0.75, 0.56, 0.4, 0.26], // entre les pompes et les tractions
   tenue: [0.9, 0.8, 0.7, 0.6], // estimé
 };
 function declin(t) {
