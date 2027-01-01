@@ -147,3 +147,38 @@ table.sets button{padding:6px 8px;font-size:12px}
 .target.ok{color:var(--acc)}.target span:last-of-type{font-variant-numeric:tabular-nums}
 .target progress{grid-column:1/-1;height:8px}
 .ex>p.full{margin:4px 0 0}
+/* profil : une couleur par rang, toujours avec sa lettre */
+.r-E{--r:#5f6862}.r-D{--r:#ab510c}.r-C{--r:#387c48}.r-B{--r:#1d46ca}.r-A{--r:#7f289a}.r-S{--r:#ae493c}.r-Z{--r:var(--fg)}.r-vide{--r:var(--mut)}
+@media (prefers-color-scheme:dark){.r-E{--r:#a3aca6}.r-D{--r:#b58238}.r-C{--r:#06b790}.r-B{--r:#199cff}.r-A{--r:#d55bbc}.r-S{--r:#ee544a}}
+.rang{display:inline-block;min-width:26px;padding:0 6px;border:2px solid var(--r);border-radius:7px;background:var(--r);color:var(--card);font-size:14px;font-weight:700;line-height:20px;text-align:center}
+.rang.r-vide,#rang.r-vide{background:none;color:var(--mut);border-color:var(--line)}
+.rang.geant{flex:none;min-width:76px;border-width:3px;border-radius:16px;font-size:46px;line-height:70px}
+.rang.prov,#rang.prov{background:none;color:var(--r);border-style:dashed}
+#rang{margin-left:12px;padding:3px 11px;border:2px solid var(--r);border-radius:8px;background:var(--r);color:var(--card);font-size:15px;font-weight:700}
+#sync{min-width:0}
+.versus{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px}
+.versus .chips button{padding:7px 14px;font-size:14px}
+.tete{display:flex;align-items:center;gap:14px;font-size:14px}.tete b{font-size:16px}
+.toile{margin-top:8px}
+.toile .grille{fill:none;stroke:var(--line)}.toile .bord{stroke:var(--mut)}.toile .absent{stroke-dasharray:3 4}
+.toile .zone{fill:var(--acc);fill-opacity:.25;stroke:var(--acc);stroke-width:2;stroke-linejoin:round}
+.toile .point{fill:var(--acc);stroke:var(--card);stroke-width:1.5}
+.toile text{fill:var(--fg);font-size:12px}
+.toile text.cran{fill:var(--mut);font-size:9px}
+.toile text.lettre{fill:var(--r);font-size:17px;font-weight:700}
+.axe{display:flex;align-items:center;gap:10px}.axe>b,.axe>h2{flex:1;min-width:0}
+.axe.titre .small{padding:5px 10px;margin:14px 0 0}
+button.target{width:100%;margin:0;background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--fg);padding:10px 0;text-align:left;align-items:center}
+.card .mut+button.target{margin-top:8px}
+.target small{grid-column:1/-1;color:var(--mut);font-size:12px}
+#epreuves summary{display:flex;align-items:center;gap:8px;list-style:none;padding:8px 0}
+#epreuves summary::-webkit-details-marker{display:none}
+#epreuves summary::before{content:'▸';color:var(--mut)}#epreuves details[open]>summary::before{content:'▾'}
+.droite{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+#epreuves .info{font-size:14px}#epreuves h3{font-size:14px;margin:16px 0 4px}
+#epreuves .info progress{height:8px}
+.perf{margin:10px 0}.perf .row{align-items:flex-end}.perf .row button{padding:11px 16px;font-size:15px}
+#epreuves .info>.ghost{margin-top:12px}
+.bareme td:first-child{width:46px}.bareme td:last-child{color:var(--mut)}.bareme .ici td{font-weight:700;color:var(--fg)}
+#titre,#rang,#gear{flex:none;white-space:nowrap}#sync{text-align:right}
+.bareme+.hint{margin-top:8px}

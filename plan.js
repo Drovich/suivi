@@ -496,8 +496,9 @@ for (const ev of ['pointerup', 'keydown']) addEventListener(ev, armBack, true);
 addEventListener('popstate', () => {
   guard = false;
   document.activeElement?.blur();
-  const tab = ['add', 'week', 'log', 'lib', 'prog', 'set'].find(t => !$('tab-' + t).hidden);
-  if (tab === 'prog' && conf) closeConf();
+  const tab = TABS.find(t => !$('tab-' + t).hidden);
+  if (!$('nav-profil').hidden) reculer();
+  else if (tab === 'prog' && conf) closeConf();
   else if (tab === 'lib' && draft) closeDraft();
   else if (tab !== 'add') show('add');
   else if (editing || dirty) {

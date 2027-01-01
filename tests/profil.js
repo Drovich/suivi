@@ -1,0 +1,77 @@
+const { chromium } = require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
+const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
+const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
+(async()=>{
+ await new Promise(r=>srv.listen(8775,r));
+ const br=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
+ const errors=[],ctx=await br.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block',colorScheme:'dark',locale:'fr-FR'});
+ const q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));q.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ let now=new Date('2027-01-14T19:00:00').getTime();const later=async s=>{now+=s*1000;await q.clock.setFixedTime(now);};
+ const shot=n=>process.env.SHOTS?q.screenshot({path:`${process.env.SHOTS}/${n}.png`,fullPage:true}):null;
+ await later(0);await q.goto('http://localhost:8775/');
+ const ep=id=>q.locator(`#epreuves details[data-k="${id}"]`), openEp=async id=>{if(!await ep(id).evaluate(d=>d.open))await ep(id).locator('summary').click();};
+ const perf=async(id,f)=>{await later(5);await openEp(id);for(const [k,v] of Object.entries(f))await ep(id).locator(`[name=${k}]`).fill(v);await ep(id).locator('.perf button').click();};
+ const rank=async id=>(await ep(id).locator('summary .rang').textContent()).trim();
+ // le calcul : seuils, sens, continuité
+ const calc=await q.evaluate(()=>{
+   const out=[];
+   for(const who of ['h','f'])for(const id of epreuveIds()){const t=epreuveDef(id),m=t.marks[who];data.lib.plan.bareme={id:'bareme',who};
+     if(m.length!==6||m.some((v,i)=>i&&sens(t)*(v-m[i-1])<=0))out.push(id+' seuils '+who);
+     m.forEach((v,i)=>{if(rangDe(cote(t,v))!==RANGS[i+1])out.push(`${id} ${who} ${v} -> ${rangDe(cote(t,v))}`);if(rangDe(cote(t,v-sens(t)*1e-6))!==RANGS[i])out.push(`${id} ${who} juste sous ${v}`);});
+     let last=-1;for(let k=0;k<=60;k++){const v=m[0]+(m[5]-m[0])*(k/50-.1),c=cote(t,v);if(!(c>last&&c>=0&&c<7))out.push(`${id} ${who} non croissant en ${v}`);last=c;}
+   }
+   delete data.lib.plan.bareme;
+   return {out,parts:[1,2,3,4,5,6].map(c=>Math.round(partCote(c)*100)/100),epley:[maxEstime({unit:'kg'},100,5),maxEstime({unit:'lest'},10,5),maxEstime({unit:'kg'},80,1)],lus:[lire('chrono','26:18'),lire('chrono','58,5'),lire('chrono','1:02:03'),lire('lest','-5'),lire('kg','')],nan:Number.isNaN(lire('chrono','abc')),dit:[duree(1578),duree(3723),duree(58.5),duree(119.96)]};
+ });
+ assert.deepEqual(calc.out,[]);assert.deepEqual(calc.parts,[20,40,60,80,99,99.99]);assert.deepEqual(calc.epley,[116.5,25,80]);
+ assert.deepEqual(calc.lus,[1578,58.5,3723,-5,null]);assert(calc.nan);assert.deepEqual(calc.dit,['26:18','1:02:03','58,5 s','2:00']);
+ // vide au départ : on entre dans le profil, la barre du bas change, et on en ressort où on était
+ await q.click('[data-tab=week]');assert.equal(await q.textContent('#rang'),'Rang ?');await q.click('#rang');
+ assert(await q.isVisible('#nav-profil')&&!await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Mon profil');assert((await q.textContent('#profil')).includes('Ta toile est vide'));await shot('p0');
+ await q.click('#retour');assert(await q.isVisible('#tab-week')&&await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Suivi');
+ await q.click('#rang');await q.click('#profil [data-aller]');assert(await q.isVisible('#tab-epreuves'));
+ // une perf par axe
+ await perf('couche',{v:'85',r:'5'});assert.equal(await rank('couche'),'C');assert((await ep('couche').textContent()).includes('99 kg estimé, 85 kg × 5'));
+ assert.equal(await q.textContent('#rang'),'C');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
+ await perf('km5',{min:'27',sec:'0'});assert.equal(await rank('km5'),'E');assert((await ep('km5').textContent()).includes('42 s de moins pour D'));
+ await perf('km5',{min:'23',sec:'0'});assert.equal(await rank('km5'),'C');assert.equal(await ep('km5').locator('.item').count(),2);
+ await perf('detente',{v:'55'});assert.equal(await rank('detente'),'B');
+ await perf('m400',{min:'1',sec:'14'});assert.equal(await rank('m400'),'C');
+ await perf('tractions',{v:'12'});await perf('muscleup',{v:'0'});assert.equal(await rank('tractions'),'C');assert.equal(await rank('muscleup'),'E');
+ // un temps vide est refusé
+ await openEp('m100');await ep('m100').locator('.perf button').click();assert((await ep('m100').textContent()).includes('Indique un temps'));await shot('p1');
+ await q.click('#nav-profil [data-tab=profil]');assert(!(await q.textContent('#profil')).includes('provisoire'));assert.equal(await q.locator('.toile .point').count(),5);
+ assert((await q.textContent('#profil')).includes('des hommes qui s’entraînent'));const before=await q.evaluate(()=>bilan().c);assert(before>2&&before<3,String(before));await shot('p2');
+ // le barème change à tout moment, sans rien perdre
+ await q.click('#profil [data-who=f]');assert((await q.textContent('#profil')).includes('des femmes qui s’entraînent'));assert((await q.evaluate(()=>bilan().c))>before+.5);
+ await q.reload();assert.equal(await q.evaluate(()=>versus()),'f');await q.click('#rang');await q.click('#profil [data-who=h]');assert.equal(await q.evaluate(()=>bilan().c),before);
+ // un test max noté dans le suivi compte tout seul
+ await q.click('#retour');await q.click('[data-type=tractions]');await q.selectOption('#kind','test');await q.selectOption('#grip','Neutre');await q.fill('#load','40');await q.click('#save');
+ await q.click('#rang');await q.click('#profil [data-test=lestee]');assert(await q.isVisible('#tab-epreuves'));assert.equal(await rank('lestee'),'B');assert((await ep('lestee').textContent()).includes('test max, prise neutre'));assert((await ep('lestee').textContent()).includes('meilleure'));
+ // une bonne série déjà notée est proposée, pas comptée d'office
+ await q.click('#nav-profil [data-tab=profil]');await q.click('#retour');await q.click('[data-type=pompes]');await q.fill('#psets','2');await q.fill('#preps','25');await q.click('#save');
+ await q.click('#rang');await q.click('#nav-profil [data-tab=epreuves]');await openEp('pompes');assert.equal(await rank('pompes'),'–');await ep('pompes').locator('[data-compter]').click();assert.equal(await rank('pompes'),'D');
+ // retirer une perf
+ await ep('pompes').locator('[data-rmperf]').click();await ep('pompes').locator('[data-rmperf]').click();assert.equal(await rank('pompes'),'–');
+ // seuils modifiés, refusés s'ils se contredisent, puis retour à l'original
+ await openEp('tractions');await ep('tractions').locator('[data-ep]').click();await q.fill('#epreuves [data-m="1"]','30');await q.click('#epreuves [data-act=save]');assert((await q.textContent('#fichemsg')).includes('monter'));
+ await q.fill('#epreuves [data-m="1"]','12.5');await q.click('#epreuves [data-act=save]');assert.equal(await rank('tractions'),'D');
+ await openEp('tractions');await ep('tractions').locator('[data-ep]').click();await q.click('#epreuves [data-act=reset]');assert.equal(await rank('tractions'),'C');
+ // nouvel axe hors du rang global, nouvelle épreuve avec deux seuils seulement
+ const whole=await q.evaluate(()=>bilan().c);
+ await q.click('#epreuves [data-axe=""]');await q.fill('#epreuves [data-x=name]','Poigne');await q.uncheck('#epreuves [data-x=counts]');await q.click('#epreuves [data-act=save]');
+ await q.click('#epreuves [data-ep=""]');await q.fill('#epreuves [data-x=name]','Suspension à une main');await q.selectOption('#epreuves [data-x=axis]',{label:'Poigne'});await q.selectOption('#epreuves [data-x=unit]','tenue');
+ await q.fill('#epreuves [data-m="0"]','10');await q.click('#epreuves [data-act=save]');assert((await q.textContent('#fichemsg')).includes('au moins deux'));
+ await q.fill('#epreuves [data-m="3"]','40');await shot('p3');await q.click('#epreuves [data-act=save]');
+ const id=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Suspension à une main'));assert.deepEqual(await q.evaluate(i=>epreuveDef(i).marks.h,id),[10,20.5,29.5,40,66,91]);
+ await perf(id,{sec:'30'});assert.equal(await rank(id),'B');assert.equal(await q.evaluate(()=>bilan().c),whole);
+ await q.click('#nav-profil [data-tab=profil]');assert.equal(await q.locator('.toile .point').count(),6);assert((await q.textContent('#profil')).includes('hors rang global'));await shot('p4');
+ // flèche retour : fiche, Épreuves, Profil, puis le suivi
+ await q.click('#nav-profil [data-tab=epreuves]');await openEp('squat');await ep('squat').locator('[data-ep]').click();
+ await q.goBack();assert(await q.isVisible('#tab-epreuves')&&await ep('squat').isVisible());await q.click('#titre');await q.goBack();assert(await q.isVisible('#tab-profil'));await q.click('#titre');await q.goBack();assert(await q.isVisible('#nav-suivi'));
+ // rien ne dépasse de l'écran
+ await q.click('#rang');assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await q.click('#nav-profil [data-tab=epreuves]');assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await q.setViewportSize({width:360,height:780});for(const s of ['synchronisé 12:33','non synchronisé : dépôt introuvable ou jeton sans accès']){await q.evaluate(t=>status(t),s);assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),s);}await shot('p5');
+ assert.deepEqual(errors,[]);console.log('OK profil');await br.close();srv.close();
+})().catch(e=>{console.error(e);process.exit(1)});

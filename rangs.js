@@ -1,0 +1,149 @@
+'use strict';
+/* ---------- rangs : d'une performance à un rang, épreuve par épreuve ---------- */
+// E : les 20 % du bas, puis un rang tous les 20 %. A va jusqu'au top 1 %, S au-delà, Z est l'élite mondiale.
+const RANGS = ['E', 'D', 'C', 'B', 'A', 'S', 'Z'];
+// Un seuil par rang à partir de D : il bat 20, 40, 60, 80, 99 puis 99,99 % des pratiquants. Ici, sa place sur une courbe normale.
+const ECARTS = [-0.8416, -0.2533, 0.2533, 0.8416, 2.3263, 3.719];
+const TOPS = ['top 80 %', 'top 60 %', 'top 40 %', 'top 20 %', 'top 1 %', 'élite'];
+const AXES0 = {
+  force: { id: 'force', name: 'Force' },
+  explosivite: { id: 'explosivite', name: 'Explosivité' },
+  vitesse: { id: 'vitesse', name: 'Vitesse' },
+  endurance: { id: 'endurance', name: 'Endurance' },
+  maitrise: { id: 'maitrise', name: 'Maîtrise du corps', short: 'Maîtrise' },
+};
+// low : le plus petit gagne.
+const UNITES = {
+  kg: { label: 'Une charge (kg)' }, lest: { label: 'Un lest ajouté à ton poids (kg)' }, reps: { label: 'Des répétitions' },
+  chrono: { label: 'Un chrono (le plus court gagne)', low: true }, tenue: { label: 'Un temps tenu (le plus long gagne)' },
+  cm: { label: 'Une distance ou une hauteur (cm)' }, nombre: { label: 'Un autre nombre' },
+};
+const TEMPS = ['chrono', 'tenue'];
+// Deux barèmes, h et f, sans tenir compte du poids ni de l'âge. approx : rangs dont le seuil est estimé.
+const TOUS = [0, 1, 2, 3, 4, 5], MILLE = 'Strength Level (S : leur niveau « Élite »). Z : environ le 1 000e mondial, toutes catégories (OpenPowerlifting).';
+const SPRINT = 'Pas de percentiles fiables : aligné sur le 5 et le 10 km avec les points de World Athletics.';
+const EPREUVES0 = {
+  couche: { name: 'Développé couché', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [70, 87.5, 105, 127.5, 160, 247.5], f: [32.5, 45, 57.5, 72.5, 97.5, 120] } },
+  terre: { name: 'Soulevé de terre', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [112.5, 142.5, 167.5, 202.5, 252.5, 355], f: [62.5, 82.5, 100, 125, 160, 215] } },
+  squat: { name: 'Squat', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [95, 120, 145, 172.5, 217.5, 337.5], f: [52.5, 67.5, 85, 105, 137.5, 197.5] } },
+  lestee: { name: 'Traction lestée', axis: 'force', unit: 'lest', auto: 'tractions', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Z : niveau des championnats du monde.', marks: { h: [13, 26, 37, 52, 73, 90], f: [-5, 4, 12, 23, 38, 50] } },
+  detente: { name: 'Détente verticale', axis: 'explosivite', unit: 'cm', tous: true, approx: [4, 5], src: 'Cooper Institute, adultes de 20 à 29 ans, sportifs ou non.', marks: { h: [44, 50, 54, 60, 74, 90], f: [32, 37, 40, 44, 51, 65] } },
+  longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', tous: true, approx: TOUS, src: 'Estimé à partir d’une moyenne de 2,03 m (hommes) et 1,63 m (femmes).', marks: { h: [178, 195, 211, 229, 274, 317], f: [141, 156, 169, 184, 222, 257] } },
+  m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [18.1, 16.7, 15.5, 14.2, 12.8, 10.5], f: [19.9, 18.3, 17, 15.7, 14.2, 11.7] } },
+  m400: { name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [85, 77, 71, 65, 58, 47], f: [98, 90, 83, 76, 67, 54] } },
+  km5: { name: '5 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : environ le 1 000e mondial de l’année.', marks: { h: [1578, 1426, 1308, 1186, 1050, 840], f: [1908, 1720, 1572, 1418, 1242, 985] } },
+  km10: { name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : aligné sur celui du 5 km.', marks: { h: [3374, 3048, 2793, 2525, 2220, 1770], f: [3906, 3534, 3245, 2944, 2606, 2080] } },
+  tractions: { name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [7, 11, 15, 21, 30, 50], f: [1, 4, 8, 12, 19, 35] } },
+  pompes: { name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
+  muscleup: { name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
+};
+for (const id in EPREUVES0) EPREUVES0[id].id = id;
+const axeDef = id => ({ ...AXES0[id], ...custom('axes', id) });
+const axeIds = () => allIds('axes', AXES0);
+function epreuveDef(id) {
+  const base = EPREUVES0[id], own = custom('epreuves', id);
+  return { ...base, ...own, marks: { ...base?.marks, ...own?.marks } };
+}
+const epreuveIds = () => allIds('epreuves', EPREUVES0);
+const sens = t => UNITES[t.unit].low ? -1 : 1;
+
+// À qui on se compare. Une épreuve perso sans seuils pour ce barème utilise ceux de l'autre.
+const versus = () => custom('plan', 'bareme')?.who === 'f' ? 'f' : 'h';
+const seuils = t => t.marks[versus()] || t.marks.h || t.marks.f;
+// Les seuils affichés avec « ~ » : déduits par l'appli, ou estimés faute de données.
+const flous = t => t.guess?.[versus()] || (custom('epreuves', t.id)?.marks?.[versus()] ? [] : t.approx || []);
+function gauss(z) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const p = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+// La cote : 0 à 1 pour E, 1 à 2 pour D… 6 à 7 pour Z. Les moyennes se font sur elle, pas sur les pourcentages.
+function cote(t, v) {
+  const m = seuils(t), s = sens(t);
+  if (s * (v - m[0]) < 0) return Math.min(0.99, gauss(ECARTS[0] + (v - m[0]) / (m[1] - m[0]) * (ECARTS[1] - ECARTS[0])) * 5);
+  let i = 0;
+  while (i < 5 && s * (v - m[i + 1]) >= 0) i++;
+  return i + 1 + (i < 5 ? (v - m[i]) / (m[i + 1] - m[i]) : Math.min(0.99, (v - m[5]) / (m[5] - m[4])));
+}
+const etage = c => Math.min(6, Math.floor(c + 1e-9));
+const rangDe = c => RANGS[etage(c)];
+// Part des pratiquants battue, en %, pour une cote.
+function partCote(c) {
+  if (c < 1) return c * 20;
+  if (c >= 6) return 99.99;
+  const i = etage(c) - 1;
+  return gauss(ECARTS[i] + (c - 1 - i) * (ECARTS[i + 1] - ECARTS[i])) * 100;
+}
+
+/* ---------- perfs ---------- */
+// Saisies à la main, plus celles que le suivi connaît déjà (tests max de tractions, max mesuré d'un exercice).
+function perfsDe(t) {
+  const own = Object.values(data.lib.perfs).filter(p => !p.deleted && p.test === t.id);
+  let auto = [];
+  if (t.auto === 'tractions') auto = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.load != null).map(e => ({ date: e.date, value: e.load, auto: 'test max, prise ' + e.grip.toLowerCase() }));
+  else if (t.auto) { const at = t.auto.indexOf('|'); auto = maxList(t.auto.slice(0, at), t.auto.slice(at + 1)).map(v => ({ date: v.date, value: v.value, auto: 'max mesuré de l’exercice' })); }
+  return [...own, ...auto].sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+const meilleure = t => perfsDe(t).reduce((best, p) => !best || sens(t) * (p.value - best.value) > 0 ? p : best, null);
+// Une série de plusieurs répétitions donne un max estimé (formule d'Epley), poids du corps compris s'il est soulevé.
+function maxEstime(t, w, r) {
+  const body = t.unit === 'lest' ? data.settings.bw || 0 : 0;
+  return r > 1 ? Math.round(((w + body) * (1 + r / 30) - body) * 2) / 2 : w;
+}
+// Une meilleure série ou course déjà notée dans le suivi, si elle bat la perf connue : proposée, jamais comptée d'office.
+function indice(t) {
+  const km = { km5: 5, km10: 10 }[t.id], kind = { tractions: 'tractions', pompes: 'pompes' }[t.id];
+  let best = null;
+  if (km || kind) for (const e of live()) {
+    let v = 0;
+    if (kind && e.type === kind && e.kind !== 'test') v = Math.max(e.reps || 0, ...(e.series || []).map(s => s.r));
+    if (km && e.type === 'course' && e.distance >= km && e.duration) v = Math.round(e.duration * 60 * km / e.distance);
+    if (v && (!best || sens(t) * (v - best.value) > 0)) best = { value: v, date: e.date };
+  }
+  const known = meilleure(t);
+  return best && cote(t, best.value) >= 1 && (!known || sens(t) * (best.value - known.value) > 0) ? best : null;
+}
+// Le bilan : chaque axe est la moyenne de ses épreuves faites, le rang global celle des axes qui comptent.
+function bilan() {
+  const tests = epreuveIds().map(epreuveDef).filter(t => !t.off), mean = l => l.length ? l.reduce((n, x) => n + x.c, 0) / l.length : null;
+  const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
+    const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, c: best ? cote(t, best.value) : null }; });
+    const done = list.filter(x => x.c != null);
+    return { a, list, done: done.length, c: mean(done) };
+  });
+  const due = axes.filter(x => !x.a.apart && x.list.length), got = due.filter(x => x.c != null);
+  return { axes, due: due.length, got: got.length, c: mean(got) };
+}
+
+/* ---------- écrire et lire une valeur ---------- */
+function duree(v) {
+  if (v < 60) return plain(v) + ' s';
+  v = Math.round(v * 10) / 10;
+  const h = Math.floor(v / 3600), m = Math.floor(v / 60) % 60, s = Math.round((v % 60) * 10) / 10, two = x => (x < 10 ? '0' : '') + plain(x);
+  return (h ? h + ':' + two(m) : m) + ':' + two(s);
+}
+function montre(t, v) {
+  if (TEMPS.includes(t.unit)) return duree(v);
+  if (t.unit === 'lest') return (v < 0 ? '−' : '+') + plain(Math.abs(v)) + ' kg';
+  return plain(v) + ({ kg: ' kg', cm: ' cm', reps: v === 1 ? ' rep' : ' reps' }[t.unit] || '');
+}
+// « 26:18 », « 58,5 » ou « 120 ». Vide : null. Illisible : NaN.
+function lire(unit, text) {
+  const s = String(text ?? '').trim().replace(/,/g, '.').replace(/^\+/, '').replace('−', '-');
+  if (!s) return null;
+  if (!TEMPS.includes(unit)) return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+  const p = s.split(':').map(Number);
+  return p.length <= 3 && p.every(x => x >= 0) ? p.reduce((n, x) => n * 60 + x, 0) : NaN;
+}
+// Seuils laissés vides : déduits des autres, en suivant la courbe normale. Il en faut au moins deux.
+function completer(values, unit) {
+  const known = values.map((v, i) => [ECARTS[i], v]).filter(p => p[1] != null);
+  const round = v => unit === 'reps' ? Math.round(v) : TEMPS.includes(unit) && v < 60 ? Math.round(v * 10) / 10 : unit === 'kg' ? Math.round(v * 2) / 2 : Math.round(v);
+  return values.map((v, i) => {
+    if (v != null) return v;
+    let k = known.findIndex(p => p[0] > ECARTS[i]);
+    k = Math.max(1, k < 0 ? known.length - 1 : k);
+    const [a, b] = [known[k - 1], known[k]];
+    return round(a[1] + (ECARTS[i] - a[0]) / (b[0] - a[0]) * (b[1] - a[1]));
+  });
+}

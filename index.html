@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>Suivi</h1><span id="sync">local</span><button type="button" id="gear" data-tab="set" aria-label="Réglages">⚙&#xFE0E;</button></header>
+<header><h1 id="titre">Suivi</h1><span id="sync">local</span><button type="button" id="rang" data-tab="profil">Rang ?</button><button type="button" id="gear" data-tab="set" aria-label="Réglages">⚙&#xFE0E;</button></header>
 <main>
 <section id="tab-add">
 <form id="form" autocomplete="off">
@@ -92,6 +92,8 @@
     <details id="tablebox"><summary>Tableau des 60 semaines</summary><div id="rows"></div></details>
   </div>
 </section>
+<section id="tab-profil" hidden><div id="profil"></div></section>
+<section id="tab-epreuves" hidden><div id="epreuves"></div></section>
 <section id="tab-set" hidden>
   <h2>Synchronisation GitHub</h2>
   <label>Propriétaire (ton pseudo) <input id="owner" autocapitalize="off"></label>
@@ -99,7 +101,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.30.0</p>
+  <p class="hint">Version 0.31.0</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Sauvegarde</h2>
   <button type="button" id="export" class="ghost">Exporter un fichier</button>
@@ -107,12 +109,17 @@
 </section>
 </main>
 <div id="chrono" hidden><span id="chrono-text"></span><button type="button" id="chrono-resume" class="ghost" hidden>Reprendre</button><button type="button" id="chrono-stop">Terminer</button><button type="button" id="chrono-drop" class="ghost" aria-label="Abandonner le chrono">✕</button></div>
-<nav>
+<nav id="nav-suivi">
   <button data-tab="add" class="on">Séance</button>
   <button data-tab="week">Semaine</button>
   <button data-tab="log">Suivi</button>
   <button data-tab="lib">Exercices</button>
   <button data-tab="prog">Programme</button>
+</nav>
+<nav id="nav-profil" hidden>
+  <button type="button" id="retour">← Suivi</button>
+  <button data-tab="profil">Profil</button>
+  <button data-tab="epreuves">Épreuves</button>
 </nav>
 <script src="program.js"></script>
 <script src="exercises.js"></script>
@@ -123,6 +130,8 @@
 <script src="charge.js"></script>
 <script src="muscles.js"></script>
 <script src="courbes.js"></script>
+<script src="rangs.js"></script>
+<script src="profil.js"></script>
 <script src="plan.js"></script>
 </body>
 </html>

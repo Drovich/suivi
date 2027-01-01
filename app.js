@@ -14,7 +14,7 @@ const score = v => String(Math.round(v * 10) / 10).replace('.', ',') + '/10';
 const painText = v => typeof v === 'string' ? (v === 'gene' ? 'gêne' : v === 'douleur' ? 'douleur' : '') : v > 0 ? score(v) : '';
 const flagged = (list, f) => list.some(e => level(e[f]) >= 2);
 
-const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {}, goals: {}, plan: {}, rows: {}, metrics: {}, values: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
+const empty = () => ({ version: 1, entries: {}, weeks: {}, lib: { exercises: {}, templates: {}, types: {}, zones: {}, goals: {}, plan: {}, rows: {}, metrics: {}, values: {}, axes: {}, epreuves: {}, perfs: {} }, settings: { updatedAt: 0, start: '2027-01-04', bw: 80, offset: 0 } });
 // Fusion : pour chaque élément, la modification la plus récente gagne.
 function merge(a, b) {
   const out = empty();
@@ -803,8 +803,14 @@ $('import').onchange = async ev => {
 };
 
 /* ---------- navigation ---------- */
+const TABS = ['add', 'week', 'log', 'lib', 'prog', 'set', 'profil', 'epreuves'];
+let avant = 'add'; // l'onglet du suivi à retrouver en quittant le profil
 function show(tab) {
-  for (const s of ['add', 'week', 'log', 'lib', 'prog', 'set']) $('tab-' + s).hidden = s !== tab;
+  for (const s of TABS) $('tab-' + s).hidden = s !== tab;
+  const mine = ['profil', 'epreuves'].includes(tab);
+  if (!mine) avant = tab;
+  $('nav-suivi').hidden = mine; $('nav-profil').hidden = !mine;
+  $('titre').textContent = mine ? 'Mon profil' : 'Suivi';
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   render();
   if (tab === 'lib') renderLib();
@@ -817,6 +823,7 @@ function render() {
   if (!conf) renderProg();
   if (!editing && !shown(type)) reset(); else drawTypes();
   if (!$('moves').hidden) fillPickers(type);
+  drawProfil();
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
 addEventListener('online', sync);
