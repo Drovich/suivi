@@ -39,7 +39,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('#nav-profil [data-tab=epreuves]');
  // une perf par axe
  await perf('couche',{v:'85',r:'5'});assert.equal(await rank('couche'),'C');assert((await ep('couche').textContent()).includes('99 kg estimé, 85 kg × 5'));
- assert.equal(await q.textContent('#rang'),'C?');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
+ assert.equal(await q.textContent('#rang .vague'),'C');assert.equal(await q.textContent('#rang .ask'),'?');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
  await perf('km5',{min:'27',sec:'0'});assert.equal(await rank('km5'),'E');assert((await ep('km5').textContent()).includes('42 s de moins pour D'));
  await perf('km5',{min:'23',sec:'0'});assert.equal(await rank('km5'),'C');assert.equal(await ep('km5').locator('.item').count(),2);
  await perf('detente',{v:'55'});assert.equal(await rank('detente'),'B');

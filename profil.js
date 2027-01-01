@@ -52,9 +52,10 @@ function toile(axes) {
 /* ---------- onglet Profil ---------- */
 function drawBadge(b) {
   const el = $('rang');
-  el.textContent = b.c == null ? 'Rang ?' : ecrit(b.c, b.conf);
+  if (b.c != null && b.conf < DOUTE) el.innerHTML = `<svg viewBox="0 0 30 28" aria-hidden="true"><text x="15" y="25" text-anchor="middle" class="vague">${rangDe(b.c)}</text><text x="15" y="20.5" text-anchor="middle" class="ask">?</text></svg>`;
+  else el.textContent = b.c == null ? 'Rang ?' : rangDe(b.c);
   el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < PLEIN ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '');
-  el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c)));
+  el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c) + (b.conf < DOUTE ? ' à confirmer' : '')));
 }
 const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><div class="chips">${[['h', 'Hommes'], ['f', 'Femmes']].map(([k, l]) => `<button type="button" data-who="${k}" class="${versus() === k ? 'on' : ''}" aria-pressed="${versus() === k}">${l}</button>`).join('')}</div></div>`;
 function profilHtml(b) {
