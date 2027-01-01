@@ -808,7 +808,8 @@ let avant = 'add'; // l'onglet du suivi à retrouver en quittant le profil
 function show(tab) {
   for (const s of TABS) $('tab-' + s).hidden = s !== tab;
   const mine = ['profil', 'epreuves'].includes(tab);
-  if (!mine) avant = tab;
+  if (!mine && tab !== 'set') avant = tab;
+  $('haut').hidden = !mine; document.querySelector('header').classList.toggle('profil', mine);
   $('nav-suivi').hidden = mine; $('nav-profil').hidden = !mine;
   $('titre').textContent = mine ? 'Mon profil' : 'Suivi';
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));

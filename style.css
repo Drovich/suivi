@@ -182,3 +182,7 @@ button.target{width:100%;margin:0;background:none;border:0;border-top:1px solid 
 .bareme td:first-child{width:46px}.bareme td:last-child{color:var(--mut)}.bareme .ici td{font-weight:700;color:var(--fg)}
 #titre,#rang,#gear{flex:none;white-space:nowrap}#sync{text-align:right}
 .bareme+.hint{margin-top:8px}
+#haut{flex:none;margin:0 10px 0 0;padding:6px 13px;background:none;border:1px solid var(--line);border-radius:10px;color:var(--fg);font-size:18px;line-height:22px}
+header.profil{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}
+header.profil #titre{cursor:pointer}header.profil #sync{flex:1}
+#epreuves details{scroll-margin-top:70px}

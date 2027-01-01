@@ -40,7 +40,7 @@ function drawBadge(b) {
   const el = $('rang');
   el.textContent = b.c == null ? 'Rang ?' : rangDe(b.c);
   el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.got < b.due ? ' prov' : '');
-  el.setAttribute('aria-label', b.c == null ? 'Mon profil' : 'Mon profil, rang ' + rangDe(b.c));
+  el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c)));
 }
 const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><div class="chips">${[['h', 'Hommes'], ['f', 'Femmes']].map(([k, l]) => `<button type="button" data-who="${k}" class="${versus() === k ? 'on' : ''}" aria-pressed="${versus() === k}">${l}</button>`).join('')}</div></div>`;
 function profilHtml(b) {
@@ -166,7 +166,11 @@ function saveFiche() {
 }
 
 /* ---------- évènements ---------- */
-$('retour').onclick = () => show(avant);
+// Revenir au suivi : l'onglet du bas, la flèche du haut, le titre ou le badge, qui sert dans les deux sens.
+const auProfil = () => !$('nav-profil').hidden;
+for (const id of ['retour', 'haut']) $(id).onclick = () => show(avant);
+$('titre').onclick = () => { if (auProfil()) show(avant); };
+$('rang').onclick = () => show(auProfil() ? avant : 'profil');
 for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;

@@ -31,6 +31,12 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert(await q.isVisible('#nav-profil')&&!await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Mon profil');assert((await q.textContent('#profil')).includes('Ta toile est vide'));await shot('p0');
  await q.click('#retour');assert(await q.isVisible('#tab-week')&&await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Suivi');
  await q.click('#rang');await q.click('#profil [data-aller]');assert(await q.isVisible('#tab-epreuves'));
+ // en haut aussi : flèche, titre et badge ramènent au suivi, même page défilée
+ for(const id of ['#haut','#titre','#rang']){
+  await q.click('#nav-profil [data-tab=profil]');await q.evaluate(()=>scrollTo(0,600));const b=await q.locator(id).boundingBox();assert(b.y>=0&&b.y<60,id+' visible');
+  await q.click(id);assert(await q.isVisible('#tab-week')&&!await q.isVisible('#haut'),id);await q.click('#titre');assert(await q.isVisible('#tab-week'));await q.click('#rang');assert(await q.isVisible('#tab-profil'));
+ }
+ await q.click('#nav-profil [data-tab=epreuves]');
  // une perf par axe
  await perf('couche',{v:'85',r:'5'});assert.equal(await rank('couche'),'C');assert((await ep('couche').textContent()).includes('99 kg estimé, 85 kg × 5'));
  assert.equal(await q.textContent('#rang'),'C');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
@@ -69,7 +75,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('#nav-profil [data-tab=profil]');assert.equal(await q.locator('.toile .point').count(),6);assert((await q.textContent('#profil')).includes('hors rang global'));await shot('p4');
  // flèche retour : fiche, Épreuves, Profil, puis le suivi
  await q.click('#nav-profil [data-tab=epreuves]');await openEp('squat');await ep('squat').locator('[data-ep]').click();
- await q.goBack();assert(await q.isVisible('#tab-epreuves')&&await ep('squat').isVisible());await q.click('#titre');await q.goBack();assert(await q.isVisible('#tab-profil'));await q.click('#titre');await q.goBack();assert(await q.isVisible('#nav-suivi'));
+ await q.goBack();assert(await q.isVisible('#tab-epreuves')&&await ep('squat').isVisible());await q.click('#sync');await q.goBack();assert(await q.isVisible('#tab-profil'));await q.click('#sync');await q.goBack();assert(await q.isVisible('#nav-suivi'));
  // rien ne dépasse de l'écran
  await q.click('#rang');assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await q.click('#nav-profil [data-tab=epreuves]');assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await q.setViewportSize({width:360,height:780});for(const s of ['synchronisé 12:33','non synchronisé : dépôt introuvable ou jeton sans accès']){await q.evaluate(t=>status(t),s);assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),s);}await shot('p5');

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1 id="titre">Suivi</h1><span id="sync">local</span><button type="button" id="rang" data-tab="profil">Rang ?</button><button type="button" id="gear" data-tab="set" aria-label="Réglages">⚙&#xFE0E;</button></header>
+<header><button type="button" id="haut" aria-label="Revenir au suivi" hidden>←</button><h1 id="titre">Suivi</h1><span id="sync">local</span><button type="button" id="rang" data-tab="profil">Rang ?</button><button type="button" id="gear" data-tab="set" aria-label="Réglages">⚙&#xFE0E;</button></header>
 <main>
 <section id="tab-add">
 <form id="form" autocomplete="off">
@@ -101,7 +101,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.31.0</p>
+  <p class="hint">Version 0.31.1</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Sauvegarde</h2>
   <button type="button" id="export" class="ghost">Exporter un fichier</button>
