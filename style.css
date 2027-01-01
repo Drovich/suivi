@@ -153,6 +153,7 @@ table.sets button{padding:6px 8px;font-size:12px}
 .rang{display:inline-block;min-width:26px;padding:0 6px;border:2px solid var(--r);border-radius:7px;background:var(--r);color:var(--card);font-size:14px;font-weight:700;line-height:20px;text-align:center}
 .rang.r-vide,#rang.r-vide{background:none;color:var(--mut);border-color:var(--line)}
 .rang.geant{flex:none;min-width:76px;border-width:3px;border-radius:16px;font-size:46px;line-height:70px}
+.rang.doute{background:none;color:var(--r);border:2px dotted var(--r);opacity:.75}
 .rang.prov,#rang.prov{background:none;color:var(--r);border-style:dashed}
 #rang{margin-left:12px;padding:3px 11px;border:2px solid var(--r);border-radius:8px;background:var(--r);color:var(--card);font-size:15px;font-weight:700}
 #sync{min-width:0}
@@ -199,6 +200,7 @@ header.profil{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom
 /* confiance et mises en garde */
 .sceau{flex:none;width:92px;height:92px}
 .sceau rect{fill:none;stroke:var(--r)}.sceau text{fill:var(--r);font-size:46px;font-weight:700}
+.sceau .vague{fill:none;stroke:var(--r);stroke-width:1.6;stroke-dasharray:3.5 2.5;font-size:64px}.sceau .ask{fill:var(--fg);stroke:var(--card);stroke-width:7;paint-order:stroke;stroke-linejoin:round;font-size:36px}
 .sceau.plein rect:not(.anneau){fill:var(--r)}.sceau.plein text{fill:var(--card)}
 .conf{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.conf progress{flex:1;min-width:40px;height:6px}.conf span{white-space:nowrap}
 .toile .point.flou{fill:var(--card);stroke:var(--acc)}

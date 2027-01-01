@@ -39,7 +39,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('#nav-profil [data-tab=epreuves]');
  // une perf par axe
  await perf('couche',{v:'85',r:'5'});assert.equal(await rank('couche'),'C');assert((await ep('couche').textContent()).includes('99 kg estimé, 85 kg × 5'));
- assert.equal(await q.textContent('#rang'),'C');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
+ assert.equal(await q.textContent('#rang'),'C?');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
  await perf('km5',{min:'27',sec:'0'});assert.equal(await rank('km5'),'E');assert((await ep('km5').textContent()).includes('42 s de moins pour D'));
  await perf('km5',{min:'23',sec:'0'});assert.equal(await rank('km5'),'C');assert.equal(await ep('km5').locator('.item').count(),2);
  await perf('detente',{v:'55'});assert.equal(await rank('detente'),'B');
@@ -65,16 +65,23 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const g=await q.evaluate(()=>{const ago=n=>addDays(today(),-n),keep=data.lib.perfs,r=x=>Math.round(x*100)/100,out={};
    const mk=l=>{data.lib.perfs={};l.forEach(([test,value,age],i)=>data.lib.perfs['x'+i]={id:'x'+i,test,value,date:ago(age),updatedAt:i});return bilan();},ax=b=>b.axes.find(a=>a.a.id==='endurance');
    out.f=[0,30,182,365,730].map(n=>r(frais(ago(n))));
-   out.conf=[1,2,3,4,5].map(n=>r(ax(mk(['km1','km5','km10','semi','marathon'].slice(0,n).map(t=>[t,epreuveDef(t).marks.h[1],0]))).conf));
+   out.vies=[[0,91,182,365,660].map(n=>r(frais(ago(n),6))),[0,30,91,182,730,1830].map(n=>r(frais(ago(n),12)))];out.conf=[1,2,3,4,5].map(n=>r(ax(mk(['km1','km5','km10','semi','marathon'].slice(0,n).map(t=>[t,epreuveDef(t).marks.h[1],0]))).conf));
    out.old=r(ax(mk(['km1','km5','km10','semi','marathon'].map(t=>[t,epreuveDef(t).marks.h[1],365]))).conf);
-   const lvl=l=>{mk(l);return niveau(epreuveDef('km5')).c;};const good=1186,bad=1426;
-   out.lvl=[lvl([['km5',good,365]]),lvl([['km5',good,1],['km5',bad,0]]),lvl([['km5',good,365],['km5',bad,0]]),lvl([['km5',bad,365],['km5',good,0]])].map(r);
+   out.vieux=(b=>[ax(b).c,ax(b).conf,niveau(epreuveDef('km5')).f])(mk([['km5',1186,1000]]));const lvl=l=>{mk(l);return niveau(epreuveDef('km5')).c;};const good=1186,bad=1426;
+   out.lvl=[lvl([['km5',good,365]]),lvl([['km5',good,1],['km5',bad,0]]),lvl([['km5',good,182.5],['km5',bad,0]]),lvl([['km5',bad,365],['km5',good,0]])].map(r);
    const b=mk([['km1',epreuveDef('km1').marks.h[3],0],['km5',epreuveDef('km5').marks.h[0],0]]);out.mean=ax(b).c;
    const two=mk([['km5',epreuveDef('km5').marks.h[0],0],['km1',epreuveDef('km1').marks.h[0],0],['km10',epreuveDef('km10').marks.h[0],0],['couche',epreuveDef('couche').marks.h[3],700]]);out.glob=two.c;
    data.lib.perfs=keep;return out;});
- assert.deepEqual(g.f,[1,.99,.8,.5,.2]);assert.deepEqual(g.conf,[.33,.67,1,1.05,1.1]);assert.equal(g.old,.83);
- assert.deepEqual(g.lvl,[4,4,3,4]);assert(g.mean>2.5&&g.mean<2.8,'le bon rang pèse plus : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
- const pipes=await q.evaluate(()=>[.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')];}));assert.deepEqual(pipes,[[1,true],[1,false],[2,false],[3,false]]);
+ assert.deepEqual(g.f,[1,.98,.78,.5,.14]);assert.deepEqual(g.vies,[[1,.78,.5,.14,0],[1,.98,.92,.78,.14,0]]);assert.deepEqual(g.conf,[.33,.67,1,1.05,1.1]);assert.equal(g.old,.23);
+ assert.deepEqual(g.lvl,[4,4,3,4]);assert.deepEqual(g.vieux,[null,0,0]);assert(g.mean>2.5&&g.mean<2.8,'le bon rang pèse plus : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
+ const pipes=await q.evaluate(()=>[.1,.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')].concat(d.querySelector('.ask')?'?':[]);}));assert.deepEqual(pipes,[[1,true,'?'],[1,true],[1,false],[2,false],[3,false]]);
+ // le vieillissement se règle par axe, et par épreuve
+ await q.click('#epreuves [data-axe=endurance]');assert.equal(await q.inputValue('#epreuves [data-x=vie]'),'6');assert((await q.textContent('#vietxt')).includes('50 % à six mois, 6 % à un an')||(await q.textContent('#vietxt')).includes('50 % à six mois'));
+ await q.selectOption('#epreuves [data-x=vie]','12');assert((await q.textContent('#vietxt')).includes('78 % à six mois, 50 % à un an, 14 % à deux ans. Plus rien après 3,5 ans'));await shot('p9');await q.click('#epreuves [data-act=save]');
+ assert.deepEqual(await q.evaluate(()=>[vieAxe('endurance'),vieDe(epreuveDef('km5')),vieAxe('force'),vieAxe('inconnu')]),[12,12,12,12]);
+ await openEp('km5');await ep('km5').locator('[data-ep]:not([data-seuils])').click();assert.equal(await q.inputValue('#epreuves [data-x=vie]'),'');await q.selectOption('#epreuves [data-x=vie]','4');await q.click('#epreuves [data-act=save]');
+ assert.deepEqual(await q.evaluate(()=>[vieDe(epreuveDef('km5')),vieDe(epreuveDef('km1'))]),[4,12]);assert.equal(await rank('km5'),'C');
+ await q.click('#epreuves [data-axe=endurance]');await q.selectOption('#epreuves [data-x=vie]','6');await q.click('#epreuves [data-act=save]');
  // retirer une perf
  await ep('pompes').locator('[data-rmperf]').click();await ep('pompes').locator('[data-rmperf]').click();assert.equal(await rank('pompes'),'–');
  // seuils modifiés, refusés s'ils se contredisent, puis retour à l'original

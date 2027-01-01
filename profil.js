@@ -4,7 +4,9 @@ let fiche = null; // formulaire ouvert : une épreuve ou un axe
 const epOpen = new Set(), saisies = {}; // épreuves dépliées, perfs commencées
 const pourcent = p => (p > 99 ? plain(p) : p < 1 ? 'moins de 1' : Math.round(p)) + ' %';
 const gens = t => (versus() === 'f' ? 'des femmes' : 'des hommes') + (t?.tous ? '' : ' qui s’entraînent');
-const lettre = (c, cls = '') => c == null ? `<span class="rang r-vide ${cls}">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}">${rangDe(c)}</span>`;
+// Sous 20 % de confiance, la lettre pâlit et porte un « ? ».
+const ecrit = (c, conf) => c == null ? '–' : rangDe(c) + (conf < DOUTE ? '?' : '');
+const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}">${ecrit(c, conf)}</span>`;
 const barre = c => `<progress max="1" value="${etage(c) === 6 ? 1 : (c - etage(c)).toFixed(3)}"></progress>`;
 // Ce qu'il manque pour le rang suivant.
 function suite(t, v) {
@@ -15,15 +17,15 @@ function suite(t, v) {
 }
 
 const depuis = date => { const d = days(date, today()); return d < 60 ? `il y a ${d} jour${d > 1 ? 's' : ''}` : d < 700 ? `il y a ${Math.round(d / 30.4)} mois` : `il y a ${Math.round(d / 365)} ans`; };
-const ageTxt = x => x.f < 0.5 ? ` · ${depuis(perfsDe(x.t)[0].date)}, à refaire` : '';
-const confTxt = v => `<div class="conf"><span>Confiance ${Math.round(v * 100)} %</span><progress max="1" value="${Math.min(1, v).toFixed(3)}"></progress></div>`;
-// Le rang global : un cadre en pointillés qui se remplit avec la confiance, plein à 90 %, doublé à 100 %, triplé au-delà de 105 %.
+const ageTxt = x => x.f < 0.5 ? ` · ${depuis(perfsDe(x.t)[0].date)}, ${x.f ? 'à refaire' : 'ne compte plus'}` : '';
+const confTxt = v => `<div class="conf"><span>Confiance ${v > 0 && v < 0.01 ? 'moins de 1' : Math.round(v * 100)} %</span><progress max="1" value="${Math.min(1, v).toFixed(3)}"></progress></div>`;
+// Le rang global : un cadre en pointillés qui se remplit avec la confiance, plein à 90 %, doublé à 100 %, triplé au-delà de 105 %. Sous 20 %, la lettre aussi est en pointillés, sous un « ? ».
 function sceau(c, conf) {
-  const full = conf >= PLEIN, d = full ? 1 : Math.max(0.12, conf);
+  const full = conf >= PLEIN, doute = conf < DOUTE, d = full ? 1 : Math.max(0.12, conf);
   const ring = (k, w, extra = '') => `<rect x="${k}" y="${k}" width="${96 - 2 * k}" height="${96 - 2 * k}" rx="${Math.max(4, 24 - k)}" stroke-width="${w}" ${extra}/>`;
-  return `<svg class="sceau r-${rangDe(c)}${full ? ' plein' : ''}" viewBox="0 0 96 96" role="img" aria-label="Rang ${rangDe(c)}, confiance ${Math.round(conf * 100)} %">
+  return `<svg class="sceau r-${rangDe(c)}${full ? ' plein' : ''}" viewBox="0 0 96 96" role="img" aria-label="Rang ${rangDe(c)}${doute ? ' à confirmer' : ''}, confiance ${Math.round(conf * 100)} %">
     ${conf >= 1.05 ? ring(1, 1.5, 'class="anneau"') : ''}${conf >= 0.995 ? ring(5, 1.5, 'class="anneau"') : ''}${ring(11, 4, full ? '' : `pathLength="16" stroke-dasharray="${d.toFixed(3)} ${(1 - d).toFixed(3)}"`)}
-    <text x="48" y="64" text-anchor="middle">${rangDe(c)}</text></svg>`;
+    <text x="48" y="${doute ? 71 : 64}" text-anchor="middle"${doute ? ' class="vague"' : ''}>${rangDe(c)}</text>${doute ? '<text x="48" y="61" text-anchor="middle" class="ask">?</text>' : ''}</svg>`;
 }
 
 /* ---------- la toile ---------- */
@@ -38,7 +40,7 @@ function toile(axes) {
     const [dx, dy] = dir(i), anchor = Math.abs(dx) < 0.3 ? 'middle' : dx > 0 ? 'start' : 'end';
     const lx = (X + dx * (R + 9)).toFixed(1), ly = Y + dy * (R + 9) + (dy < -0.5 ? -17 : dy > 0.5 ? 10 : -4), name = x.a.short || x.a.name;
     return `<text x="${lx}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${esc(name.length > 14 ? name.slice(0, 13) + '…' : name)}</text>
-      <text class="lettre ${x.c == null ? 'r-vide' : 'r-' + rangDe(x.c)}" x="${lx}" y="${(ly + 17).toFixed(1)}" text-anchor="${anchor}">${x.c == null ? '–' : rangDe(x.c)}</text>`;
+      <text class="lettre ${x.c == null ? 'r-vide' : 'r-' + rangDe(x.c)}" x="${lx}" y="${(ly + 17).toFixed(1)}" text-anchor="${anchor}">${ecrit(x.c, x.conf)}</text>`;
   };
   return `<svg class="toile" viewBox="0 0 340 ${n % 2 ? 250 : 268}" role="img" aria-label="Toile. ${esc(axes.map(x => `${x.a.name} : ${x.c == null ? 'pas de perf' : rangDe(x.c)}`).join(', '))}">
     ${[1, 2, 3, 4, 5, 6, 7].map(ring).join('')}${axes.map((_, i) => `<path class="grille${axes[i].c == null ? ' absent' : ''}" d="M${X},${Y}L${at(i, 7)}"/>`).join('')}
@@ -50,8 +52,8 @@ function toile(axes) {
 /* ---------- onglet Profil ---------- */
 function drawBadge(b) {
   const el = $('rang');
-  el.textContent = b.c == null ? 'Rang ?' : rangDe(b.c);
-  el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < PLEIN ? ' prov' : '');
+  el.textContent = b.c == null ? 'Rang ?' : ecrit(b.c, b.conf);
+  el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < PLEIN ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '');
   el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c)));
 }
 const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><div class="chips">${[['h', 'Hommes'], ['f', 'Femmes']].map(([k, l]) => `<button type="button" data-who="${k}" class="${versus() === k ? 'on' : ''}" aria-pressed="${versus() === k}">${l}</button>`).join('')}</div></div>`;
@@ -60,13 +62,13 @@ function profilHtml(b) {
   const empty = b.axes.filter(x => !x.a.apart && x.list.length && x.c == null);
   const head = b.c == null
     ? '<b>Ta toile est vide</b><p class="mut">Ajoute une perf que tu connais déjà. Une seule épreuve par axe suffit pour avoir un rang global.</p><button type="button" data-aller>Ajouter une perf</button>'
-    : `<div class="tete">${sceau(b.c, b.conf)}<div><b>Rang global</b><div>En moyenne, mieux que ~${pourcent(partCote(b.c))} ${gens()}</div>${confTxt(b.conf)}
+    : `<div class="tete">${sceau(b.c, b.conf)}<div><b>Rang global</b><div>${b.conf < DOUTE ? 'À confirmer : pas assez de perfs récentes.' : `En moyenne, mieux que ~${pourcent(partCote(b.c))} ${gens()}`}</div>${confTxt(b.conf)}
       ${b.conf >= 1 ? '' : `<div class="mut">${empty.length ? `Il manque ${empty.map(nom).join(', ')}.` : `Pour la faire monter : une perf récente en ${nom(low)}.`}</div>`}</div></div>`;
   return `${choixBareme()}<div class="card">${head}${toile(b.axes)}
-      <details class="regle"><summary>Comment c’est calculé ?</summary><ul><li>Une perf perd du poids avec l’âge : 80 % à six mois, 50 % à un an, 20 % à deux ans.</li><li>Une perf récente moins bonne fait baisser le niveau peu à peu, le vieux record s’efface doucement.</li><li>Les bons rangs pèsent un peu plus : ×1,3 pour B, ×1,5 pour S.</li><li>Un axe est sûr à 100 % avec 60 % de ses épreuves faites récemment. En faire plus monte jusqu’à 110 %.</li><li>Un axe plus sûr compte davantage dans le rang global.</li></ul></details></div>
-    ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.c != null && x.conf < PLEIN ? 'prov' : '')}</div>
-      <div class="mut">${x.c == null ? 'Pas encore de perf' : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
-      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
+      <details class="regle"><summary>Comment c’est calculé ?</summary><ul><li>Une perf perd du poids avec l’âge. Elle en perd la moitié en ${esc(b.axes.map(x => `${VIES.find(v => v[0] === vieAxe(x.a.id))?.[1] || vieAxe(x.a.id) + ' mois'} (${(x.a.short || x.a.name).toLowerCase()})`).join(', '))}, et ne compte plus après trois fois et demie ce délai. Ça se change dans « Gérer les épreuves ».</li><li>Une perf récente moins bonne fait baisser le niveau peu à peu, le vieux record s’efface doucement.</li><li>Les bons rangs pèsent un peu plus : ×1,3 pour B, ×1,5 pour S.</li><li>Un axe est sûr à 100 % avec 60 % de ses épreuves faites récemment. En faire plus monte jusqu’à 110 %.</li><li>Un axe plus sûr compte davantage dans le rang global.</li><li>Sous 20 % de confiance, le rang porte un « ? ».</li></ul></details></div>
+    ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < PLEIN ? 'prov' : '')}</div>
+      <div class="mut">${x.c == null ? (x.list.some(y => y.best) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
+      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
       <button type="button" class="ghost small gerer" data-axe="${esc(x.a.id)}">Gérer les épreuves</button></div>`).join('')}`;
 }
 
@@ -89,8 +91,8 @@ function baremeHtml(t, c) {
 }
 function epreuveHtml({ t, best, c, f, record }) {
   const tip = indice(t), list = perfsDe(t), top = best && list.find(p => p.value === best.value && p.date === best.date);
-  return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b><span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c)}</span></summary><div class="info">
-    ${best ? `<div>Mieux que ${pourcent(partCote(record))} ${gens(t)}, ${esc(suite(t, best.value))}.</div>${barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))} : elle ne compte plus que pour ${Math.round(f * 100)} %. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
+  return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b><span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c, f)}</span></summary><div class="info">
+    ${best ? `<div>Mieux que ${pourcent(partCote(record))} ${gens(t)}, ${esc(suite(t, best.value))}.</div>${barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
     ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
@@ -137,12 +139,12 @@ function ouvrir(f) {
 // from : l'axe dont la fiche est à rouvrir ensuite.
 function ouvrirEpreuve(id, { axis, from, tab, seuils: aller } = {}) {
   const t = id ? epreuveDef(id) : { name: '', axis: axis || bilan().axes[0]?.a.id, unit: 'kg' };
-  ouvrir({ t: 'ep', key: id || null, name: t.name, axis: t.axis, unit: t.unit, auto: t.auto || '', on: !t.off, who: versus(), ms: { h: casesDe(t, 'h'), f: casesDe(t, 'f') }, from, tab });
+  ouvrir({ t: 'ep', key: id || null, name: t.name, axis: t.axis, unit: t.unit, auto: t.auto || '', on: !t.off, vie: String(t.vie || ''), who: versus(), ms: { h: casesDe(t, 'h'), f: casesDe(t, 'f') }, from, tab });
   if (aller) $('seuils').scrollIntoView({ block: 'start' });
 }
 function ouvrirAxe(id, tab) {
   const a = id ? axeDef(id) : { name: '' };
-  ouvrir({ t: 'axe', key: id || null, name: a.name, counts: !a.apart, on: !a.off, list: id ? epreuveIds().map(epreuveDef).filter(t => t.axis === id).map(t => ({ id: t.id, on: !t.off })) : [], tab });
+  ouvrir({ t: 'axe', key: id || null, name: a.name, counts: !a.apart, on: !a.off, vie: String(vieAxe(id)), list: id ? epreuveIds().map(epreuveDef).filter(t => t.axis === id).map(t => ({ id: t.id, on: !t.off })) : [], tab });
 }
 // Après « Enregistrer », « Annuler », « Supprimer » ou la flèche retour.
 function fermer(id) {
@@ -169,6 +171,12 @@ function seuilsHtml() {
     <p class="hint">${low ? 'Le temps à ne pas dépasser' : 'La perf minimum'} pour entrer dans le rang. ${MESURE[f.unit]} <b>Deux cases suffisent</b>, par exemple D et A : l’appli déduit les autres, en gris.${base ? ' Tout vider remet les seuils d’origine.' : ` Si tu laisses « ${QUI[f.who]} » vide, les seuils ${other} servent pour les deux.`}</p>
     ${TOUS.map(i => `<label class="seuil"><span class="rang r-${RANGS[i + 1]}">${RANGS[i + 1]}</span><span>${NIVEAUX[i]}<small>mieux que ${BATTUS[i]}</small></span><input data-m="${i}" aria-label="Seuil du rang ${RANGS[i + 1]}" value="${esc(f.ms[f.who][i])}" placeholder="${esc(gris[i])}" inputmode="${TEMPS.includes(f.unit) ? 'text' : 'decimal'}"></label>`).join('')}`;
 }
+// Le vieillissement choisi dans la fiche, en clair.
+function vieTxt() {
+  const v = Number(fiche.vie) || vieAxe(fiche.axis), p = m => Math.round(reste(m, v) * 100), n = m => p(m) ? p(m) + ' %' : 'rien';
+  return `Poids d’une perf : ${n(6)} à six mois, ${n(12)} à un an, ${n(24)} à deux ans. Plus rien après ${finVie(v)}.`;
+}
+const vieHtml = (label, first = []) => `<label>${label} <select data-x="vie">${options([...first, ...VIES.map(([m, l]) => [String(m), l])], fiche.vie)}</select></label><p class="hint" id="vietxt">${vieTxt()}</p>`;
 function ficheHtml() {
   const f = fiche, builtin = !!(f.t === 'ep' ? EPREUVES0 : AXES0)[f.key], part = f.t === 'ep' ? 'epreuves' : 'axes', box = (k, label) => `<label><input type="checkbox" data-x="${k}" ${f[k] ? 'checked' : ''}> ${label}</label>`;
   const nom = `<label>Nom <input data-x="name" maxlength="40" value="${esc(f.name)}" ${f.t === 'axe' ? '' : 'placeholder="Dips lestés, 1 000 m…"'}></label>`;
@@ -179,6 +187,7 @@ function ficheHtml() {
       ${f.list.length ? `<p class="hint">Coche celles qui comptent : le rang de l’axe est leur moyenne.</p><div class="card">${f.list.map((x, i) => `<div class="ligne"><label><input type="checkbox" data-epon="${i}" ${x.on ? 'checked' : ''}> ${esc(epreuveDef(x.id).name)}</label><button type="button" class="ghost small" data-eplie="${esc(x.id)}">Seuils</button></div>`).join('')}</div>` : '<p class="mut">Aucune pour l’instant.</p>'}
       <button type="button" class="ghost wide" data-eplie="">＋ Créer une épreuve</button>
       ${ailleurs.length ? `<label>Ou déplacer ici une épreuve d’un autre axe <select data-prendre>${options([['', 'Choisir…'], ...ailleurs.map(t => [t.id, `${t.name} (${axeIds().includes(t.axis) ? axeDef(t.axis).name : 'sans axe'})`])], '')}</select></label>` : ''}
+      ${vieHtml('Une perf perd la moitié de son poids en')}
       <div class="checks">${box('counts', 'L’axe compte dans le rang global')}${box('on', 'Axe affiché')}</div>`;
   } else {
     const locked = builtin || (f.key && Object.values(data.lib.perfs).some(p => !p.deleted && p.test === f.key));
@@ -190,6 +199,7 @@ function ficheHtml() {
       <label>On mesure <select data-x="unit" ${locked ? 'disabled' : ''}>${options(Object.entries(UNITES).map(([k, u]) => [k, u.label]), f.unit)}</select></label>
       ${seuilsHtml()}
       ${f.key && !TEMPS.slice(0, 1).includes(f.unit) && f.unit !== 'cm' ? lien : ''}
+      ${vieHtml('Une perf perd la moitié de son poids en', [['', 'Comme l’axe']])}
       <div class="checks">${box('on', 'Compte dans le rang de l’axe')}</div>`;
   }
   return `<h2>${esc(f.key ? (f.t === 'ep' ? epreuveDef : axeDef)(f.key).name : f.t === 'ep' ? 'Nouvelle épreuve' : 'Nouvel axe')}</h2>${body}
@@ -207,8 +217,8 @@ function saveFiche() {
   if (f.t === 'axe') {
     if (axeIds().map(axeDef).some(same)) return fail('Cet axe existe déjà.');
     const id = f.key || 'axe_' + newId(), old = f.key && axeDef(id);
-    if (!old || old.name !== name || !old.apart !== f.counts || !old.off !== f.on) {
-      data.lib.axes[id] = { ...AXES0[id], id, name, apart: !f.counts, off: !f.on, updatedAt: now };
+    if (!old || old.name !== name || !old.apart !== f.counts || !old.off !== f.on || vieAxe(id) !== Number(f.vie)) {
+      data.lib.axes[id] = { ...AXES0[id], id, name, apart: !f.counts, off: !f.on, vie: Number(f.vie), updatedAt: now };
       if (AXES0[id] && name !== AXES0[id].name) data.lib.axes[id].short = '';
     }
     for (const x of f.list) {
@@ -232,7 +242,7 @@ function saveFiche() {
   }
   if (!base && !marks.h && !marks.f) return fail('Remplis au moins deux seuils.');
   const id = f.key || 'ep_' + newId();
-  data.lib.epreuves[id] = { id, name, axis: f.axis, unit: f.unit, auto: f.auto || null, off: !f.on, marks, guess, updatedAt: now };
+  data.lib.epreuves[id] = { id, name, axis: f.axis, unit: f.unit, auto: f.auto || null, off: !f.on, vie: Number(f.vie) || null, marks, guess, updatedAt: now };
   return id;
 }
 const garder = () => { persist(); sync(); };
@@ -284,6 +294,7 @@ $('epreuves').addEventListener('input', ev => {
 $('epreuves').addEventListener('change', ev => {
   const { x, prendre } = ev.target.dataset, f = fiche;
   if (!f) return;
+  if (x === 'vie' || x === 'axis') $('vietxt').textContent = vieTxt();
   if (prendre !== undefined && ev.target.value) { f.list.push({ id: ev.target.value, on: true }); drawEpreuves(); }
   // Partir d'un exercice remplit le nom et ce qu'on mesure.
   if (x === 'auto' && !f.key && f.auto) {

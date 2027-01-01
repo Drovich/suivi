@@ -6,11 +6,11 @@ const RANGS = ['E', 'D', 'C', 'B', 'A', 'S', 'Z'];
 const ECARTS = [-0.8416, -0.2533, 0.2533, 0.8416, 2.3263, 3.719];
 const TOPS = ['top 80 %', 'top 60 %', 'top 40 %', 'top 20 %', 'top 1 %', 'élite'];
 const AXES0 = {
-  force: { id: 'force', name: 'Force' },
-  explosivite: { id: 'explosivite', name: 'Explosivité' },
-  vitesse: { id: 'vitesse', name: 'Vitesse' },
-  endurance: { id: 'endurance', name: 'Endurance' },
-  maitrise: { id: 'maitrise', name: 'Maîtrise du corps', short: 'Maîtrise' },
+  force: { id: 'force', name: 'Force', vie: 12 },
+  explosivite: { id: 'explosivite', name: 'Explosivité', vie: 12 },
+  vitesse: { id: 'vitesse', name: 'Vitesse', vie: 9 },
+  endurance: { id: 'endurance', name: 'Endurance', vie: 6 },
+  maitrise: { id: 'maitrise', name: 'Maîtrise du corps', short: 'Maîtrise', vie: 9 },
 };
 // low : le plus petit gagne.
 const UNITES = {
@@ -128,16 +128,22 @@ function indice(t) {
   return best && cote(t, best.value) >= 1 && (!known || sens(t) * (best.value - known.value) > 0) ? best : null;
 }
 /* ---------- fraîcheur, confiance et moyennes ---------- */
-// Les réglages : âge auquel une perf compte pour moitié, part des épreuves d'un axe qui suffit pour 100 %, avantage des bons rangs.
-const MI_VIE = 365, PART_UTILE = 0.6, AVANTAGE = 0.1, PLEIN = 0.9;
-// Sans seuil : 0,99 à un mois, 0,8 à six mois, 0,5 à un an, 0,2 à deux ans.
-const frais = date => 1 / (1 + (Math.max(0, days(date, today())) / MI_VIE) ** 2);
+// Les réglages : part des épreuves d'un axe qui suffit pour 100 %, avantage des bons rangs, cadre plein, et rang « ? » en dessous.
+const PART_UTILE = 0.6, AVANTAGE = 0.1, PLEIN = 0.9, DOUTE = 0.2;
+// Le vieillissement : le nombre de mois pour perdre la moitié de son poids, réglé par axe (« vie » dans AXES0), ou par épreuve.
+// L'endurance se perd plus vite que la force ; les longues séries plus vite que la force maximale.
+const VIES = [[3, '3 mois'], [4, '4 mois'], [6, '6 mois'], [9, '9 mois'], [12, '1 an'], [18, '1 an et demi']];
+const vieAxe = id => (id && axeDef(id)?.vie) || 12, vieDe = t => t.vie || vieAxe(t.axis);
+// Sans seuil : pour 12 mois, 0,98 à un mois, 0,78 à six mois, 0,5 à un an, 0,14 à deux ans. Sous 1 % (3 fois et demie la durée), plus rien.
+const reste = (mois, vie) => { const f = 0.5 ** ((Math.max(0, mois) / vie) ** 1.5); return f < 0.01 ? 0 : f; };
+const frais = (date, vie = 12) => reste(days(date, today()) / (365 / 12), vie);
+const finVie = vie => { const m = vie * 3.53; return m < 24 ? Math.round(m) + ' mois' : plain(Math.round(m / 6) / 2) + ' ans'; };
 // Le niveau actuel : la perf la plus récente, plus ce que de meilleures perfs plus vieilles ajoutent, selon leur fraîcheur.
 function niveau(t) {
-  const list = perfsDe(t).map(p => ({ c: cote(t, p.value), f: frais(p.date) })).sort((a, b) => b.f - a.f || b.c - a.c);
+  const vie = vieDe(t), list = perfsDe(t).map(p => ({ c: cote(t, p.value), f: frais(p.date, vie) })).sort((a, b) => b.f - a.f || b.c - a.c);
   if (!list.length) return { c: null, f: 0 };
   let { c, f } = list[0], top = c;
-  for (const p of list.slice(1)) if (p.c > top) { c += (p.c - top) * p.f / f; top = p.c; }
+  for (const p of list.slice(1)) if (f && p.c > top) { c += (p.c - top) * p.f / f; top = p.c; }
   return { c, f };
 }
 // Plus le rang est haut, plus il pèse : E ×1, B ×1,3, S ×1,5.
@@ -154,7 +160,7 @@ function bilan() {
   const tests = epreuveIds().map(epreuveDef).filter(t => !t.off);
   const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
     const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, record: best ? cote(t, best.value) : null, ...niveau(t) }; });
-    const done = list.filter(x => x.c != null);
+    const done = list.filter(x => x.f > 0);
     return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c)), conf: confiance(list) };
   });
   const due = axes.filter(x => !x.a.apart && x.list.length), got = due.filter(x => x.c != null);
