@@ -88,7 +88,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const hc=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Hammer curl'));assert.equal(await rank(hc),'B');
  await ep(hc).locator('[data-ep]:not([data-seuils])').click();await q.click('#epreuves [data-act=delete]');await q.click('#epreuves [data-act=delete]');assert.equal(await ep(hc).count(),0);
  await perf(id,{sec:'30'});assert.equal(await rank(id),'B');assert.equal(await q.evaluate(()=>bilan().c),whole);
- await q.click('#nav-profil [data-tab=profil]');assert.equal(await q.locator('.toile .point').count(),6);assert((await q.textContent('#profil')).includes('hors rang global'));await shot('p4');
+ await q.click('#nav-profil [data-tab=profil]');assert.equal(await q.locator('.toile .point').count(),6);assert(await q.evaluate(()=>{const s=document.querySelector('.toile'),r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].every(t=>{const b=t.getBoundingClientRect();return b.bottom<=r.bottom+1&&b.left>=r.left&&b.right<=r.right})}),'étiquettes entières');assert((await q.textContent('#profil')).includes('hors rang global'));await shot('p4');
  // flèche retour : fiche, Épreuves, Profil, puis le suivi
  await q.click('#nav-profil [data-tab=epreuves]');await openEp('squat');await ep('squat').locator('[data-seuils]').click();
  await q.goBack();assert(await q.isVisible('#tab-epreuves')&&await ep('squat').isVisible());await q.click('#sync');await q.goBack();assert(await q.isVisible('#tab-profil'));await q.click('#sync');await q.goBack();assert(await q.isVisible('#nav-suivi'));

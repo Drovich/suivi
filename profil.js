@@ -28,7 +28,7 @@ function toile(axes) {
     return `<text x="${lx}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${esc(name.length > 14 ? name.slice(0, 13) + '…' : name)}</text>
       <text class="lettre ${x.c == null ? 'r-vide' : 'r-' + rangDe(x.c)}" x="${lx}" y="${(ly + 17).toFixed(1)}" text-anchor="${anchor}">${x.c == null ? '–' : rangDe(x.c)}</text>`;
   };
-  return `<svg class="toile" viewBox="0 0 340 250" role="img" aria-label="Toile. ${esc(axes.map(x => `${x.a.name} : ${x.c == null ? 'pas de perf' : rangDe(x.c)}`).join(', '))}">
+  return `<svg class="toile" viewBox="0 0 340 ${n % 2 ? 250 : 268}" role="img" aria-label="Toile. ${esc(axes.map(x => `${x.a.name} : ${x.c == null ? 'pas de perf' : rangDe(x.c)}`).join(', '))}">
     ${[1, 2, 3, 4, 5, 6, 7].map(ring).join('')}${axes.map((_, i) => `<path class="grille${axes[i].c == null ? ' absent' : ''}" d="M${X},${Y}L${at(i, 7)}"/>`).join('')}
     <polygon class="zone" points="${axes.map((x, i) => at(i, x.c ?? 0)).join(' ')}"/>
     ${axes.map((x, i) => x.c == null ? '' : `<circle class="point" r="3.5" cx="${at(i, x.c).split(',')[0]}" cy="${at(i, x.c).split(',')[1]}"/>`).join('')}
