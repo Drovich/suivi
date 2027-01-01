@@ -96,6 +96,7 @@ function tapRun(box, action) {
   const k = box.dataset.k, x = target(k), now = Date.now();
   if (!x) return;
   const start = stored(DEBUT)[x.key];
+  if (action === 'go' && !start && !confirme(box, x)) return;
   if (action === 'go') { keep(DEBUT, x.key, start ? null : now); return drawRuns(); }
   if (!$('date').value) return;
   let list;

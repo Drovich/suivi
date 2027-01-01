@@ -58,6 +58,23 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // une bonne série déjà notée est proposée, pas comptée d'office
  await q.click('#nav-profil [data-tab=profil]');await q.click('#retour');await q.click('[data-type=pompes]');await q.fill('#psets','2');await q.fill('#preps','25');await q.click('#save');
  await q.click('#rang');await q.click('#nav-profil [data-tab=epreuves]');await openEp('pompes');assert.equal(await rank('pompes'),'–');await ep('pompes').locator('[data-compter]').click();assert.equal(await rank('pompes'),'D');
+ // heures pour les longues distances, et une perf d'élite demande confirmation
+ await openEp('semi');assert.equal(await ep('semi').locator('[name=h]').count(),1);assert.equal(await ep('km5').locator('[name=h]').count(),0);
+ await perf('semi',{min:'2',sec:'33'});assert((await ep('semi').textContent()).includes('élite mondiale'));assert.equal(await rank('semi'),'–');await perf('semi',{h:'2',min:'33',sec:'28'});assert.equal(await rank('semi'),'E');await shot('p8');
+ // fraîcheur et confiance : sans seuil, saturées, jusqu'à 110 %
+ const g=await q.evaluate(()=>{const ago=n=>addDays(today(),-n),keep=data.lib.perfs,r=x=>Math.round(x*100)/100,out={};
+   const mk=l=>{data.lib.perfs={};l.forEach(([test,value,age],i)=>data.lib.perfs['x'+i]={id:'x'+i,test,value,date:ago(age),updatedAt:i});return bilan();},ax=b=>b.axes.find(a=>a.a.id==='endurance');
+   out.f=[0,30,182,365,730].map(n=>r(frais(ago(n))));
+   out.conf=[1,2,3,4,5].map(n=>r(ax(mk(['km1','km5','km10','semi','marathon'].slice(0,n).map(t=>[t,epreuveDef(t).marks.h[1],0]))).conf));
+   out.old=r(ax(mk(['km1','km5','km10','semi','marathon'].map(t=>[t,epreuveDef(t).marks.h[1],365]))).conf);
+   const lvl=l=>{mk(l);return niveau(epreuveDef('km5')).c;};const good=1186,bad=1426;
+   out.lvl=[lvl([['km5',good,365]]),lvl([['km5',good,1],['km5',bad,0]]),lvl([['km5',good,365],['km5',bad,0]]),lvl([['km5',bad,365],['km5',good,0]])].map(r);
+   const b=mk([['km1',epreuveDef('km1').marks.h[3],0],['km5',epreuveDef('km5').marks.h[0],0]]);out.mean=ax(b).c;
+   const two=mk([['km5',epreuveDef('km5').marks.h[0],0],['km1',epreuveDef('km1').marks.h[0],0],['km10',epreuveDef('km10').marks.h[0],0],['couche',epreuveDef('couche').marks.h[3],700]]);out.glob=two.c;
+   data.lib.perfs=keep;return out;});
+ assert.deepEqual(g.f,[1,.99,.8,.5,.2]);assert.deepEqual(g.conf,[.33,.67,1,1.05,1.1]);assert.equal(g.old,.83);
+ assert.deepEqual(g.lvl,[4,4,3,4]);assert(g.mean>2.5&&g.mean<2.8,'le bon rang pèse plus : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
+ const pipes=await q.evaluate(()=>[.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')];}));assert.deepEqual(pipes,[[1,true],[1,false],[2,false],[3,false]]);
  // retirer une perf
  await ep('pompes').locator('[data-rmperf]').click();await ep('pompes').locator('[data-rmperf]').click();assert.equal(await rank('pompes'),'–');
  // seuils modifiés, refusés s'ils se contredisent, puis retour à l'original
@@ -87,7 +104,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.equal(await q.inputValue('#epreuves [data-x=name]'),'Hammer curl');assert.equal(await q.inputValue('#epreuves [data-x=unit]'),'kg');await q.fill('#epreuves [data-m="0"]','12');await q.fill('#epreuves [data-m="3"]','24');await q.click('#epreuves [data-act=save]');
  const hc=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Hammer curl'));assert.equal(await rank(hc),'B');
  await ep(hc).locator('[data-ep]:not([data-seuils])').click();await q.click('#epreuves [data-act=delete]');await q.click('#epreuves [data-act=delete]');assert.equal(await ep(hc).count(),0);
- await perf(id,{sec:'30'});assert.equal(await rank(id),'B');assert.equal(await q.evaluate(()=>bilan().c),whole);
+ await perf(id,{sec:'30'});assert.equal(await rank(id),'B');assert(Math.abs(await q.evaluate(()=>bilan().c)-whole)<.1);
  await q.click('#nav-profil [data-tab=profil]');assert.equal(await q.locator('.toile .point').count(),6);assert(await q.evaluate(()=>{const s=document.querySelector('.toile'),r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].every(t=>{const b=t.getBoundingClientRect();return b.bottom<=r.bottom+1&&b.left>=r.left&&b.right<=r.right})}),'étiquettes entières');assert((await q.textContent('#profil')).includes('hors rang global'));await shot('p4');
  // flèche retour : fiche, Épreuves, Profil, puis le suivi
  await q.click('#nav-profil [data-tab=epreuves]');await openEp('squat');await ep('squat').locator('[data-seuils]').click();

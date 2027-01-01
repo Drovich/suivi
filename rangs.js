@@ -127,16 +127,38 @@ function indice(t) {
   const known = meilleure(t);
   return best && cote(t, best.value) >= 1 && (!known || sens(t) * (best.value - known.value) > 0) ? best : null;
 }
-// Le bilan : chaque axe est la moyenne de ses épreuves faites, le rang global celle des axes qui comptent.
+/* ---------- fraîcheur, confiance et moyennes ---------- */
+// Les réglages : âge auquel une perf compte pour moitié, part des épreuves d'un axe qui suffit pour 100 %, avantage des bons rangs.
+const MI_VIE = 365, PART_UTILE = 0.6, AVANTAGE = 0.1, PLEIN = 0.9;
+// Sans seuil : 0,99 à un mois, 0,8 à six mois, 0,5 à un an, 0,2 à deux ans.
+const frais = date => 1 / (1 + (Math.max(0, days(date, today())) / MI_VIE) ** 2);
+// Le niveau actuel : la perf la plus récente, plus ce que de meilleures perfs plus vieilles ajoutent, selon leur fraîcheur.
+function niveau(t) {
+  const list = perfsDe(t).map(p => ({ c: cote(t, p.value), f: frais(p.date) })).sort((a, b) => b.f - a.f || b.c - a.c);
+  if (!list.length) return { c: null, f: 0 };
+  let { c, f } = list[0], top = c;
+  for (const p of list.slice(1)) if (p.c > top) { c += (p.c - top) * p.f / f; top = p.c; }
+  return { c, f };
+}
+// Plus le rang est haut, plus il pèse : E ×1, B ×1,3, S ×1,5.
+const poids = c => 1 + AVANTAGE * c;
+const moyenne = (list, w) => { const sum = list.reduce((n, x) => n + w(x), 0); return sum ? list.reduce((n, x) => n + x.c * w(x), 0) / sum : null; };
+// 60 % d'épreuves récentes suffisent ; au-delà, on gagne jusqu'à 10 % de plus.
+function confiance(list) {
+  if (!list.length) return 0;
+  const need = Math.max(1, PART_UTILE * list.length), x = list.reduce((n, y) => n + y.f, 0) / need;
+  return x <= 1 ? x : 1 + 0.1 * Math.min(1, (x - 1) / (1 / PART_UTILE - 1));
+}
+// Le bilan : un axe est la moyenne de ses épreuves, pesée par leur fraîcheur ; le rang global celle des axes, pesée par leur confiance.
 function bilan() {
-  const tests = epreuveIds().map(epreuveDef).filter(t => !t.off), mean = l => l.length ? l.reduce((n, x) => n + x.c, 0) / l.length : null;
+  const tests = epreuveIds().map(epreuveDef).filter(t => !t.off);
   const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
-    const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, c: best ? cote(t, best.value) : null }; });
+    const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, record: best ? cote(t, best.value) : null, ...niveau(t) }; });
     const done = list.filter(x => x.c != null);
-    return { a, list, done: done.length, c: mean(done) };
+    return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c)), conf: confiance(list) };
   });
   const due = axes.filter(x => !x.a.apart && x.list.length), got = due.filter(x => x.c != null);
-  return { axes, due: due.length, got: got.length, c: mean(got) };
+  return { axes, due: due.length, got: got.length, c: moyenne(got, x => Math.sqrt(x.conf) * poids(x.c)), conf: due.length ? due.reduce((n, x) => n + x.conf, 0) / due.length : 0 };
 }
 
 /* ---------- écrire et lire une valeur ---------- */

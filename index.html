@@ -20,6 +20,7 @@
   <button type="button" id="go" class="ghost" hidden>▶ Démarrer la séance</button>
   <label>Date <input type="date" id="date" required></label>
   <p id="plan" class="hint"></p>
+  <div id="alerte"></div>
   <div id="pull" class="block">
     <div class="row">
       <label>Séance <select id="kind"><option value="volume">Volume</option><option value="lourd">Lourd</option><option value="test">Test max</option></select></label>
@@ -101,7 +102,7 @@
   <label>Jeton d'accès <input type="password" id="token"></label>
   <button type="button" id="connect">Enregistrer et synchroniser</button>
   <p id="detail" class="warn" role="status"></p>
-  <p class="hint">Version 0.33.1</p>
+  <p class="hint">Version 0.34.0</p>
   <p class="hint">Le jeton reste sur cet appareil. Limite-le au seul dépôt des données (permission Contents en lecture et écriture).</p>
   <h2>Sauvegarde</h2>
   <button type="button" id="export" class="ghost">Exporter un fichier</button>
@@ -130,6 +131,7 @@
 <script src="charge.js"></script>
 <script src="muscles.js"></script>
 <script src="courbes.js"></script>
+<script src="alertes.js"></script>
 <script src="rangs.js"></script>
 <script src="profil.js"></script>
 <script src="plan.js"></script>

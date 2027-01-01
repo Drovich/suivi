@@ -160,7 +160,6 @@ function renderWeek() {
   const tonnage = vol.reduce((s, e) => s + volume(e) * (bw + e.load), 0);
   const marks = ['15 à 25 %', '35 à 50 %', '35 à 50 %', '70 à 80 %', '100 %', '100 %', '100 %'];
   const day = (new Date().getDay() + 6) % 7;
-  const pain = inWeek.some(e => level(e.elbow) >= 4);
   const validated = !!(data.weeks[w.wk] && data.weeks[w.wk].validated);
   const prevDate = parse(w.wk); prevDate.setDate(prevDate.getDate() - 7);
   const prev = iso(prevDate);
@@ -168,12 +167,12 @@ function renderWeek() {
   if (!shown('tractions')) {
     const count = new Map();
     for (const e of inWeek) count.set(e.type, (count.get(e.type) || 0) + 1);
-    $('week').innerHTML = `${planCards()}<div class="card"><div class="mut">Cette semaine</div>${[...count].map(([t, n]) => `<div><b>${esc(typeName(t))}</b> : ${n} fois</div>`).join('') || '<div>Aucune séance pour l’instant.</div>'}</div>
-      ${goalCards()}${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : allège ce qui la réveille et fais-la voir si elle persiste.</div>' : ''}`;
+    $('week').innerHTML = `${alertCards()}${planCards()}<div class="card"><div class="mut">Cette semaine</div>${[...count].map(([t, n]) => `<div><b>${esc(typeName(t))}</b> : ${n} fois</div>`).join('') || '<div>Aucune séance pour l’instant.</div>'}</div>
+      ${goalCards()}`;
     return;
   }
   $('week').innerHTML = `
-    ${planCards()}
+    ${alertCards()}${planCards()}
     ${askPrev ? `<div class="card">La semaine du ${esc(fr(prev))} était-elle réussie ?<div class="row"><button data-week="${prev}" data-ok="1">Validée</button><button class="ghost" data-week="${prev}" data-ok="0">À répéter</button></div></div>` : ''}
     <div class="card">
       <div class="mut">${w.before ? 'Le programme commence le ' + esc(fr(w.start)) + '. Aperçu :' : 'Cette semaine'}</div>
@@ -185,7 +184,6 @@ function renderWeek() {
     </div>
     ${goalCards()}
     <div class="card"><b>Vendredi</b><div>${esc(heavyText(w.row.friday))}</div></div>
-    ${pain ? '<div class="card warn">Douleur au coude ou au biceps notée cette semaine : arrête la charge lourde et les tractions qui la réveillent. Fais-la voir si elle persiste.</div>' : ''}
     ${w.before ? '' : `<div class="card"><div class="mut">Validée : au moins 90 % des reps à la bonne charge, avec au moins 1 en réserve, et la séance lourde si elle est prévue.</div>
       <button data-week="${w.wk}" data-ok="${validated ? 0 : 1}" class="${validated ? 'ghost' : ''}">${validated ? 'Semaine validée · annuler' : 'Valider cette semaine'}</button></div>`}`;
 }
@@ -405,7 +403,7 @@ const numberFields = (m, i, cat, live) => { const c = exCols(cat, m.name); retur
 function drawMoves() {
   queueMicrotask(drawTension); // une fois la liste à jour
   $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
-    <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>
+    <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>${editing ? '' : miseHtml(moves.kind, m.name)}
     ${numberFields(m, i, moves.kind, true)}${!editing && exCols(moves.kind, m.name).run !== false ? runHtml(i) : ''}</div>`).join('');
 }
 $('exlist').addEventListener('toggle', ev => { const n = ev.target.dataset.info; if (n) ev.target.open ? openInfo.add(n) : openInfo.delete(n); }, true);
@@ -523,7 +521,7 @@ function showPlan() {
 const propose = (id, v) => { if ($(id).value !== '' && !$(id).dataset.auto) return; $(id).value = v; $(id).dataset.auto = v === '' ? '' : '1'; };
 for (const id of ['duration', 'psets', 'preps']) $(id).addEventListener('input', () => { $(id).dataset.auto = ''; });
 function prefill() {
-  showPlan(); drawChrono(); showGuesses();
+  showPlan(); drawChrono(); showGuesses(); drawAlerte();
   if (editing || !$('date').value) return;
   for (const id of ['duration', 'psets', 'preps']) if ($(id).dataset.auto) { $(id).value = ''; $(id).dataset.auto = ''; }
   const date = $('date').value, goal = activeGoals().find(g => g.type === type && goalTarget(g, date));

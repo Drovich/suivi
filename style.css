@@ -196,3 +196,14 @@ header.profil{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom
 .ligne .small,#epreuves .info .axe .small,button.gerer{padding:6px 10px;margin:0;font-size:13px}button.gerer{margin-top:10px}
 #epreuves .info .axe h3{margin:0}#epreuves .info .axe{margin-top:16px}
 .axe.titre{gap:6px}
+/* confiance et mises en garde */
+.sceau{flex:none;width:92px;height:92px}
+.sceau rect{fill:none;stroke:var(--r)}.sceau text{fill:var(--r);font-size:46px;font-weight:700}
+.sceau.plein rect:not(.anneau){fill:var(--r)}.sceau.plein text{fill:var(--card)}
+.conf{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.conf progress{flex:1;min-width:40px;height:6px}.conf span{white-space:nowrap}
+.toile .point.flou{fill:var(--card);stroke:var(--acc)}
+.regle{margin-top:8px;font-size:13px}.regle ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}.regle li{margin:4px 0}
+.mise{--m:#8a6d00;border-left:4px solid var(--m);padding:6px 10px;margin:8px 0;font-size:14px}.mise b{color:var(--m)}
+.mise.m2{--m:var(--warn)}.mise.m3{--m:#b3261e;background:var(--card)}
+.ex>.mise{grid-column:1/-1}
+@media (prefers-color-scheme:dark){.mise{--m:#d9c552}.mise.m3{--m:#ff8a80}}
