@@ -31,10 +31,10 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert(await q.isVisible('#nav-profil')&&!await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Mon profil');assert((await q.textContent('#profil')).includes('Ta toile est vide'));await shot('p0');
  await q.click('#retour');assert(await q.isVisible('#tab-week')&&await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Suivi');
  await q.click('#rang');await q.click('#profil [data-aller]');assert(await q.isVisible('#tab-epreuves'));
- // en haut aussi : flèche, titre et badge ramènent au suivi, même page défilée
- for(const id of ['#haut','#titre','#rang']){
+ // en haut aussi : l'interrupteur et le badge ramènent au suivi, même page défilée
+ for(const id of ['#vers-suivi','#rang']){
   await q.click('#nav-profil [data-tab=profil]');await q.evaluate(()=>scrollTo(0,600));const b=await q.locator(id).boundingBox();assert(b.y>=0&&b.y<60,id+' visible');
-  await q.click(id);assert(await q.isVisible('#tab-week')&&!await q.isVisible('#haut'),id);await q.click('#titre');assert(await q.isVisible('#tab-week'));await q.click('#rang');assert(await q.isVisible('#tab-profil'));
+  await q.click(id);assert(await q.isVisible('#tab-week'),id);assert.equal(await q.getAttribute('#vers-suivi','aria-pressed'),'true');await q.click('#vers-suivi');assert(await q.isVisible('#tab-week'));await q.click('#vers-profil');assert(await q.isVisible('#tab-profil'));
  }
  await q.click('#nav-profil [data-tab=epreuves]');
  // une perf par axe
@@ -61,20 +61,36 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // retirer une perf
  await ep('pompes').locator('[data-rmperf]').click();await ep('pompes').locator('[data-rmperf]').click();assert.equal(await rank('pompes'),'–');
  // seuils modifiés, refusés s'ils se contredisent, puis retour à l'original
- await openEp('tractions');await ep('tractions').locator('[data-ep]').click();await q.fill('#epreuves [data-m="1"]','30');await q.click('#epreuves [data-act=save]');assert((await q.textContent('#fichemsg')).includes('monter'));
+ await openEp('tractions');await ep('tractions').locator('[data-seuils]').click();assert((await q.locator('#seuils').boundingBox()).y<120);await shot('p6');await q.fill('#epreuves [data-m="1"]','30');await q.click('#epreuves [data-act=save]');assert((await q.textContent('#fichemsg')).includes('monter'));
  await q.fill('#epreuves [data-m="1"]','12.5');await q.click('#epreuves [data-act=save]');assert.equal(await rank('tractions'),'D');
- await openEp('tractions');await ep('tractions').locator('[data-ep]').click();await q.click('#epreuves [data-act=reset]');assert.equal(await rank('tractions'),'C');
- // nouvel axe hors du rang global, nouvelle épreuve avec deux seuils seulement
+ await openEp('tractions');await ep('tractions').locator('[data-ep]:not([data-seuils])').click();await q.click('#epreuves [data-act=reset]');assert.equal(await rank('tractions'),'C');
+ // les deux barèmes se modifient sans changer de comparaison ; tout vider remet l'original
+ await openEp('tractions');await ep('tractions').locator('[data-seuils]').click();await q.click('#epreuves [data-fwho=f]');await q.fill('#epreuves [data-m="0"]','2');await q.click('#epreuves [data-act=save]');
+ assert.deepEqual(await q.evaluate(()=>[versus(),epreuveDef('tractions').marks.f[0],epreuveDef('tractions').marks.h[0]]),['h',2,7]);
+ await openEp('tractions');await ep('tractions').locator('[data-seuils]').click();await q.click('#epreuves [data-fwho=f]');for(let i=0;i<6;i++)await q.fill(`#epreuves [data-m="${i}"]`,'');assert.equal(await q.getAttribute('#epreuves [data-m="0"]','placeholder'),'~1');await q.click('#epreuves [data-act=save]');assert.equal(await q.evaluate(()=>epreuveDef('tractions').marks.f[0]),1);
+ // nouvel axe hors du rang global : on y crée une épreuve avec deux seuils, puis on y déplace une autre
  const whole=await q.evaluate(()=>bilan().c);
- await q.click('#epreuves [data-axe=""]');await q.fill('#epreuves [data-x=name]','Poigne');await q.uncheck('#epreuves [data-x=counts]');await q.click('#epreuves [data-act=save]');
- await q.click('#epreuves [data-ep=""]');await q.fill('#epreuves [data-x=name]','Suspension à une main');await q.selectOption('#epreuves [data-x=axis]',{label:'Poigne'});await q.selectOption('#epreuves [data-x=unit]','tenue');
+ await q.click('#epreuves [data-axe=""]');await q.click('#epreuves [data-eplie=""]');assert((await q.textContent('#fichemsg')).includes('Donne un nom'));
+ await q.fill('#epreuves [data-x=name]','Poigne');await q.uncheck('#epreuves [data-x=counts]');await q.click('#epreuves [data-eplie=""]');
+ await q.fill('#epreuves [data-x=name]','Suspension à une main');assert.equal(await q.locator('#epreuves [data-x=axis] option:checked').textContent(),'Poigne');await q.selectOption('#epreuves [data-x=unit]','tenue');assert.equal(await q.inputValue('#epreuves [data-x=name]'),'Suspension à une main');
  await q.fill('#epreuves [data-m="0"]','10');await q.click('#epreuves [data-act=save]');assert((await q.textContent('#fichemsg')).includes('au moins deux'));
- await q.fill('#epreuves [data-m="3"]','40');await shot('p3');await q.click('#epreuves [data-act=save]');
+ await q.fill('#epreuves [data-m="3"]','40');assert.equal(await q.getAttribute('#epreuves [data-m="1"]','placeholder'),'~20,5');await shot('p3');await q.click('#epreuves [data-act=save]');
+ assert.equal(await q.inputValue('#epreuves [data-x=name]'),'Poigne');assert((await q.textContent('#epreuves .ligne')).includes('Suspension à une main'));
+ await q.selectOption('#epreuves [data-prendre]','squat');await shot('p7');await q.click('#epreuves [data-act=save]');assert.equal(await q.evaluate(()=>epreuveDef('squat').axis!=='force'&&epreuveDef('squat').name),'Squat');
  const id=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Suspension à une main'));assert.deepEqual(await q.evaluate(i=>epreuveDef(i).marks.h,id),[10,20.5,29.5,40,66,91]);
+ // depuis Profil : décocher une épreuve la retire du rang de l'axe, puis on revient à Profil
+ await q.click('#nav-profil [data-tab=profil]');await q.click('#profil [data-axe=maitrise]');const mu=q.locator('#epreuves .ligne:has-text("Muscle-ups") input');await mu.uncheck();await q.click('#epreuves [data-act=save]');
+ assert(await q.isVisible('#tab-profil'));assert.equal(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='maitrise').list.length),2);
+ await q.click('#profil [data-axe=maitrise]');await mu.check();await q.click('#epreuves [data-act=save]');await q.click('#nav-profil [data-tab=epreuves]');
+ // partir d'un exercice de l'appli : nom et mesure remplis, max mesuré compté
+ await q.evaluate(()=>saveMax('bras','Hammer curl',null,'20'));await q.click('#epreuves [data-epdans=force]');await q.selectOption('#epreuves [data-x=auto]','bras|Hammer curl');
+ assert.equal(await q.inputValue('#epreuves [data-x=name]'),'Hammer curl');assert.equal(await q.inputValue('#epreuves [data-x=unit]'),'kg');await q.fill('#epreuves [data-m="0"]','12');await q.fill('#epreuves [data-m="3"]','24');await q.click('#epreuves [data-act=save]');
+ const hc=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Hammer curl'));assert.equal(await rank(hc),'B');
+ await ep(hc).locator('[data-ep]:not([data-seuils])').click();await q.click('#epreuves [data-act=delete]');await q.click('#epreuves [data-act=delete]');assert.equal(await ep(hc).count(),0);
  await perf(id,{sec:'30'});assert.equal(await rank(id),'B');assert.equal(await q.evaluate(()=>bilan().c),whole);
  await q.click('#nav-profil [data-tab=profil]');assert.equal(await q.locator('.toile .point').count(),6);assert((await q.textContent('#profil')).includes('hors rang global'));await shot('p4');
  // flèche retour : fiche, Épreuves, Profil, puis le suivi
- await q.click('#nav-profil [data-tab=epreuves]');await openEp('squat');await ep('squat').locator('[data-ep]').click();
+ await q.click('#nav-profil [data-tab=epreuves]');await openEp('squat');await ep('squat').locator('[data-seuils]').click();
  await q.goBack();assert(await q.isVisible('#tab-epreuves')&&await ep('squat').isVisible());await q.click('#sync');await q.goBack();assert(await q.isVisible('#tab-profil'));await q.click('#sync');await q.goBack();assert(await q.isVisible('#nav-suivi'));
  // rien ne dépasse de l'écran
  await q.click('#rang');assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await q.click('#nav-profil [data-tab=epreuves]');assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

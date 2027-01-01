@@ -52,7 +52,8 @@ function profilHtml(b) {
   return `${choixBareme()}<div class="card">${head}${toile(b.axes)}</div>
     ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c)}</div>
       <div class="mut">${x.c == null ? 'Pas encore de perf' : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>
-      ${x.list.map(({ t, best, c }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(c)}<small>${esc(suite(t, best.value))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}</div>`).join('')}`;
+      ${x.list.map(({ t, best, c }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(c)}<small>${esc(suite(t, best.value))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
+      <button type="button" class="ghost small gerer" data-axe="${esc(x.a.id)}">Gérer les épreuves</button></div>`).join('')}`;
 }
 
 /* ---------- onglet Épreuves ---------- */
@@ -78,16 +79,16 @@ function epreuveHtml({ t, best, c }) {
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
     ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
-    <h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}</h3>${baremeHtml(t, c)}
+    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, c)}
     ${t.src ? `<div class="hint">${esc(t.src)}</div>` : ''}
-    <button type="button" class="ghost" data-ep="${esc(t.id)}">Modifier l’épreuve ou ses seuils</button></div></details>`;
+    <button type="button" class="ghost" data-ep="${esc(t.id)}">Modifier l’épreuve</button></div></details>`;
 }
 function drawEpreuves(b = bilan()) {
   if (fiche) return void ($('epreuves').innerHTML = ficheHtml());
   const off = [...axeIds().map(axeDef).filter(a => a.off).map(a => ['axe', a]), ...epreuveIds().map(epreuveDef).filter(t => t.off || !axeIds().includes(t.axis)).map(t => ['ep', t])];
-  $('epreuves').innerHTML = choixBareme() + b.axes.map(x => `<div class="axe titre"><h2>${esc(x.a.name)}</h2><button type="button" class="ghost small" data-axe="${esc(x.a.id)}">Modifier l’axe</button></div>
+  $('epreuves').innerHTML = choixBareme() + b.axes.map(x => `<div class="axe titre"><h2>${esc(x.a.name)}</h2><button type="button" class="ghost small" data-epdans="${esc(x.a.id)}">＋ Épreuve</button><button type="button" class="ghost small" data-axe="${esc(x.a.id)}">Modifier</button></div>
     <div class="card">${x.list.map(epreuveHtml).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}</div>`).join('')
-    + `<button type="button" class="ghost wide" data-ep="">＋ Nouvelle épreuve</button><button type="button" class="ghost wide" data-axe="">＋ Nouvel axe</button>
+    + `<button type="button" class="ghost wide" data-axe="">＋ Nouvel axe</button>
     ${off.length ? `<h2>Masqués</h2><div class="chips">${off.map(([k, x]) => `<button type="button" data-${k}="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : ''}`;
 }
 // Appelé à chaque rafraîchissement, y compris après une synchro : une case en cours de saisie n'est pas remplacée.
@@ -106,70 +107,126 @@ function voirEpreuve(id) {
 const enregistrer = () => { persist(); render(); drawEpreuves(); sync(); };
 
 /* ---------- fiche d'une épreuve ou d'un axe ---------- */
+const QUI = { h: 'Hommes', f: 'Femmes' };
+const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'élite mondiale'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '99 %', '99,99 %'];
 const brut = (unit, v) => TEMPS.includes(unit) && v >= 60 ? duree(v) : plain(v);
-function ouvrirEpreuve(id) {
-  const t = id ? epreuveDef(id) : { name: '', axis: bilan().axes[0]?.a.id, unit: 'kg' };
-  fiche = { t: 'ep', key: id || null, name: t.name, axis: t.axis, unit: t.unit, auto: t.auto || '', on: !t.off, who: versus(), m: id ? seuils(t).map(v => brut(t.unit, v)) : Array(6).fill('') };
-  drawEpreuves(); scrollTo(0, 0);
+// Les seuils à modifier. Ceux que l'appli avait déduits restent vides, pour être recalculés.
+function casesDe(t, who) {
+  const m = t.marks?.[who], guess = t.guess?.[who] || [];
+  return TOUS.map(i => m && !guess.includes(i) ? brut(t.unit, m[i]) : '');
 }
-function ouvrirAxe(id) {
+function ouvrir(f) {
+  fiche = { ...f, tab: f.tab || (auProfil() && $('tab-epreuves').hidden ? 'profil' : 'epreuves') };
+  show('epreuves'); drawEpreuves();
+}
+// from : l'axe dont la fiche est à rouvrir ensuite.
+function ouvrirEpreuve(id, { axis, from, tab, seuils: aller } = {}) {
+  const t = id ? epreuveDef(id) : { name: '', axis: axis || bilan().axes[0]?.a.id, unit: 'kg' };
+  ouvrir({ t: 'ep', key: id || null, name: t.name, axis: t.axis, unit: t.unit, auto: t.auto || '', on: !t.off, who: versus(), ms: { h: casesDe(t, 'h'), f: casesDe(t, 'f') }, from, tab });
+  if (aller) $('seuils').scrollIntoView({ block: 'start' });
+}
+function ouvrirAxe(id, tab) {
   const a = id ? axeDef(id) : { name: '' };
-  fiche = { t: 'axe', key: id || null, name: a.name, counts: !a.apart, on: !a.off };
-  drawEpreuves(); scrollTo(0, 0);
+  ouvrir({ t: 'axe', key: id || null, name: a.name, counts: !a.apart, on: !a.off, list: id ? epreuveIds().map(epreuveDef).filter(t => t.axis === id).map(t => ({ id: t.id, on: !t.off })) : [], tab });
+}
+// Après « Enregistrer », « Annuler », « Supprimer » ou la flèche retour.
+function fermer(id) {
+  const { t, from, tab, key } = fiche;
+  fiche = null;
+  if (from && axeIds().includes(from)) return ouvrirAxe(from, tab);
+  if (tab === 'profil') return show('profil');
+  const ep = t === 'ep' && (id || key);
+  voirEpreuve(ep && epreuveIds().includes(ep) ? ep : null);
+}
+// Ce que l'appli mettra dans les cases vides, montré en gris pendant la saisie.
+function deduits() {
+  const f = fiche, read = f.ms[f.who].map(s => lire(f.unit, s));
+  const other = f.ms[f.who === 'h' ? 'f' : 'h'].map(s => lire(f.unit, s)), ok = l => l.every(v => !Number.isNaN(v)) && l.filter(v => v != null).length > 1;
+  const empty = read.every(v => v == null), base = EPREUVES0[f.key]?.marks[f.who];
+  const m = ok(read) ? completer(read, f.unit) : empty && base ? base : empty && ok(other) ? completer(other, f.unit) : null;
+  return TOUS.map(i => m ? '~' + brut(f.unit, m[i]) : '');
+}
+const MESURE = { kg: 'En kilos.', lest: 'En kilos ajoutés à ton poids.', reps: 'En répétitions.', chrono: 'Écris 26:18, ou 58,5 pour des secondes.', tenue: 'Écris 1:30, ou 45 pour des secondes.', cm: 'En centimètres.', nombre: '' };
+function seuilsHtml() {
+  const f = fiche, base = EPREUVES0[f.key], gris = deduits(), other = f.who === 'f' ? 'hommes' : 'femmes', low = UNITES[f.unit].low;
+  return `<h2 id="seuils">Seuils de chaque rang</h2>
+    <div class="chips">${Object.entries(QUI).map(([k, l]) => `<button type="button" data-fwho="${k}" class="${f.who === k ? 'on' : ''}" aria-pressed="${f.who === k}">${l}</button>`).join('')}</div>
+    <p class="hint">${low ? 'Le temps à ne pas dépasser' : 'La perf minimum'} pour entrer dans le rang. ${MESURE[f.unit]} <b>Deux cases suffisent</b>, par exemple D et A : l’appli déduit les autres, en gris.${base ? ' Tout vider remet les seuils d’origine.' : ` Si tu laisses « ${QUI[f.who]} » vide, les seuils ${other} servent pour les deux.`}</p>
+    ${TOUS.map(i => `<label class="seuil"><span class="rang r-${RANGS[i + 1]}">${RANGS[i + 1]}</span><span>${NIVEAUX[i]}<small>mieux que ${BATTUS[i]}</small></span><input data-m="${i}" aria-label="Seuil du rang ${RANGS[i + 1]}" value="${esc(f.ms[f.who][i])}" placeholder="${esc(gris[i])}" inputmode="${TEMPS.includes(f.unit) ? 'text' : 'decimal'}"></label>`).join('')}`;
 }
 function ficheHtml() {
   const f = fiche, builtin = !!(f.t === 'ep' ? EPREUVES0 : AXES0)[f.key], part = f.t === 'ep' ? 'epreuves' : 'axes', box = (k, label) => `<label><input type="checkbox" data-x="${k}" ${f[k] ? 'checked' : ''}> ${label}</label>`;
+  const nom = `<label>Nom <input data-x="name" maxlength="40" value="${esc(f.name)}" ${f.t === 'axe' ? '' : 'placeholder="Dips lestés, 1 000 m…"'}></label>`;
   let body;
-  if (f.t === 'axe') body = `<div class="checks">${box('counts', 'Compte dans le rang global')}${box('on', 'Affiché')}</div>`;
-  else {
-    const other = f.who === 'f' ? 'hommes' : 'femmes', locked = builtin || (f.key && Object.values(data.lib.perfs).some(p => !p.deleted && p.test === f.key));
-    const lifts = exCats().flatMap(cat => exNames(cat).filter(n => exCols(cat, n).load).map(n => [libKey(cat, n), `Max mesuré : ${n}`]));
-    body = `<label>Axe <select data-x="axis">${options(axeIds().map(a => [a, axeDef(a).name]), f.axis)}</select></label>
+  if (f.t === 'axe') {
+    const ailleurs = epreuveIds().map(epreuveDef).filter(t => !f.list.some(x => x.id === t.id));
+    body = `${nom}<h2>Épreuves de cet axe</h2>
+      ${f.list.length ? `<p class="hint">Coche celles qui comptent : le rang de l’axe est leur moyenne.</p><div class="card">${f.list.map((x, i) => `<div class="ligne"><label><input type="checkbox" data-epon="${i}" ${x.on ? 'checked' : ''}> ${esc(epreuveDef(x.id).name)}</label><button type="button" class="ghost small" data-eplie="${esc(x.id)}">Seuils</button></div>`).join('')}</div>` : '<p class="mut">Aucune pour l’instant.</p>'}
+      <button type="button" class="ghost wide" data-eplie="">＋ Créer une épreuve</button>
+      ${ailleurs.length ? `<label>Ou déplacer ici une épreuve d’un autre axe <select data-prendre>${options([['', 'Choisir…'], ...ailleurs.map(t => [t.id, `${t.name} (${axeIds().includes(t.axis) ? axeDef(t.axis).name : 'sans axe'})`])], '')}</select></label>` : ''}
+      <div class="checks">${box('counts', 'L’axe compte dans le rang global')}${box('on', 'Axe affiché')}</div>`;
+  } else {
+    const locked = builtin || (f.key && Object.values(data.lib.perfs).some(p => !p.deleted && p.test === f.key));
+    const exos = exCats().flatMap(cat => exNames(cat).map(n => [libKey(cat, n), `${typeName(cat)} : ${n}`]));
+    const lien = `<label>${f.key ? 'Exercice relié (facultatif)' : 'Partir d’un exercice de l’appli (facultatif)'} <select data-x="auto">${options([['', f.key ? 'Aucun' : 'Non, autre chose'], ['tractions', 'Mes tests max de tractions'], ...exos], f.auto)}</select></label>
+      <p class="hint">Ton max mesuré compte alors tout seul, et l’appli te propose tes meilleures séries notées.</p>`;
+    body = `${f.key ? nom : lien + nom}
+      <label>Axe <select data-x="axis">${options(axeIds().map(a => [a, axeDef(a).name]), f.axis)}</select></label>
       <label>On mesure <select data-x="unit" ${locked ? 'disabled' : ''}>${options(Object.entries(UNITES).map(([k, u]) => [k, u.label]), f.unit)}</select></label>
-      ${['kg', 'lest'].includes(f.unit) ? `<label>Perf remplie toute seule avec <select data-x="auto">${options([['', 'Rien, je la saisis'], ['tractions', 'Mes tests max de tractions'], ...lifts], f.auto)}</select></label>` : ''}
-      <h2>Seuils du barème ${f.who === 'f' ? 'femmes' : 'hommes'}</h2>
-      <p class="hint">Deux seuils suffisent : ceux que tu laisses vides sont déduits.${TEMPS.includes(f.unit) ? ' Écris un temps comme 26:18 ou 58,5.' : ''}${builtin ? '' : ` Sans seuils ${other}, ceux-ci servent aux deux barèmes.`}</p>
-      ${[0, 3].map(k => `<div class="row">${[k, k + 1, k + 2].map(i => `<label>${RANGS[i + 1]} · ${TOPS[i]} <input data-m="${i}" value="${esc(f.m[i])}" inputmode="${TEMPS.includes(f.unit) ? 'text' : 'decimal'}"></label>`).join('')}</div>`).join('')}
-      <div class="checks">${box('on', 'Compte dans mon profil')}</div>`;
+      ${seuilsHtml()}
+      ${f.key && !TEMPS.slice(0, 1).includes(f.unit) && f.unit !== 'cm' ? lien : ''}
+      <div class="checks">${box('on', 'Compte dans le rang de l’axe')}</div>`;
   }
-  return `<h2>${esc(f.key ? (f.t === 'ep' ? epreuveDef : axeDef)(f.key).name : f.t === 'ep' ? 'Nouvelle épreuve' : 'Nouvel axe')}</h2>
-    <label>Nom <input data-x="name" maxlength="40" value="${esc(f.name)}"></label>${body}
+  return `<h2>${esc(f.key ? (f.t === 'ep' ? epreuveDef : axeDef)(f.key).name : f.t === 'ep' ? 'Nouvelle épreuve' : 'Nouvel axe')}</h2>${body}
     <p class="warn" id="fichemsg" role="status"></p>
     <button type="button" class="wide" data-act="save">Enregistrer</button>
     <button type="button" class="ghost wide" data-act="cancel">Annuler</button>
     ${builtin && custom(part, f.key) ? '<button type="button" class="ghost wide" data-act="reset">Revenir à l’original</button>' : ''}
     ${f.key && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
 }
+// Renvoie l'identifiant enregistré, ou rien si la fiche est refusée.
 function saveFiche() {
-  const f = fiche, fail = t => { $('fichemsg').textContent = t; }, now = Date.now(), name = f.name.trim(), same = x => x.id !== f.key && x.name.toLowerCase() === name.toLowerCase();
+  const f = fiche, now = Date.now(), name = f.name.trim(), same = x => x.id !== f.key && x.name.toLowerCase() === name.toLowerCase();
+  const fail = t => { $('fichemsg').textContent = t; $('fichemsg').scrollIntoView({ block: 'center' }); };
   if (!name) return fail('Donne un nom.');
   if (f.t === 'axe') {
     if (axeIds().map(axeDef).some(same)) return fail('Cet axe existe déjà.');
-    const id = f.key || 'axe_' + newId();
-    data.lib.axes[id] = { ...(f.key && AXES0[f.key]), id, name, apart: !f.counts, off: !f.on, updatedAt: now };
-    if (AXES0[id] && name !== AXES0[id].name) delete data.lib.axes[id].short;
-  } else {
-    if (epreuveIds().map(epreuveDef).some(same)) return fail('Cette épreuve existe déjà.');
-    const read = f.m.map(s => lire(f.unit, s)), down = !!UNITES[f.unit].low;
-    if (read.some(v => Number.isNaN(v))) return fail(TEMPS.includes(f.unit) ? 'Écris les seuils comme 26:18 ou 58,5.' : 'Un des seuils n’est pas un nombre.');
-    if (read.filter(v => v != null).length < 2) return fail('Remplis au moins deux seuils.');
-    const marks = completer(read, f.unit);
-    if (marks.some((v, i) => (i && (down ? v >= marks[i - 1] : v <= marks[i - 1])) || (TEMPS.includes(f.unit) && v <= 0))) return fail(`Les seuils doivent ${down ? 'descendre' : 'monter'} de D à Z. Corrige-les, ou remplis-en un de plus.`);
-    const id = f.key || 'ep_' + newId(), old = custom('epreuves', id), base = EPREUVES0[id], own = { ...old?.marks }, guess = { ...old?.guess };
-    // Des seuils identiques à l'original ne sont pas recopiés : ils suivront ses mises à jour.
-    if (base && marks.every((v, i) => v === base.marks[f.who][i])) { delete own[f.who]; delete guess[f.who]; }
-    else { own[f.who] = marks; guess[f.who] = TOUS.filter(i => read[i] == null); }
-    data.lib.epreuves[id] = { id, name, axis: f.axis, unit: f.unit, auto: ['kg', 'lest'].includes(f.unit) ? f.auto || null : null, off: !f.on, marks: own, guess, updatedAt: now };
-    epOpen.add(id);
+    const id = f.key || 'axe_' + newId(), old = f.key && axeDef(id);
+    if (!old || old.name !== name || !old.apart !== f.counts || !old.off !== f.on) {
+      data.lib.axes[id] = { ...AXES0[id], id, name, apart: !f.counts, off: !f.on, updatedAt: now };
+      if (AXES0[id] && name !== AXES0[id].name) data.lib.axes[id].short = '';
+    }
+    for (const x of f.list) {
+      const t = epreuveDef(x.id);
+      if (t.axis !== id || !t.off !== x.on) data.lib.epreuves[x.id] = { ...custom('epreuves', x.id), id: x.id, axis: id, off: !x.on, updatedAt: now };
+    }
+    return id;
   }
-  fiche = null; enregistrer(); scrollTo(0, 0);
+  if (epreuveIds().map(epreuveDef).some(same)) return fail('Cette épreuve existe déjà.');
+  const base = EPREUVES0[f.key], down = !!UNITES[f.unit].low, marks = {}, guess = {};
+  for (const w of ['h', 'f']) {
+    const no = t => { if (f.who !== w) { f.who = w; drawEpreuves(); } return fail(`${QUI[w]} : ${t}`); }, read = f.ms[w].map(s => lire(f.unit, s));
+    if (read.every(v => v == null)) continue;
+    if (read.some(v => Number.isNaN(v))) return no(TEMPS.includes(f.unit) ? 'écris les seuils comme 26:18 ou 58,5.' : 'un des seuils n’est pas un nombre.');
+    if (read.filter(v => v != null).length < 2) return no('remplis au moins deux seuils.');
+    const all = completer(read, f.unit);
+    if (all.some((v, i) => (i && (down ? v >= all[i - 1] : v <= all[i - 1])) || (TEMPS.includes(f.unit) && v <= 0))) return no(`les seuils doivent ${down ? 'descendre' : 'monter'} de D à Z. Corrige-les, ou remplis-en un de plus.`);
+    // Des seuils identiques à l'original ne sont pas recopiés : ils suivront ses mises à jour.
+    if (base && all.every((v, i) => v === base.marks[w][i])) continue;
+    marks[w] = all; guess[w] = TOUS.filter(i => read[i] == null);
+  }
+  if (!base && !marks.h && !marks.f) return fail('Remplis au moins deux seuils.');
+  const id = f.key || 'ep_' + newId();
+  data.lib.epreuves[id] = { id, name, axis: f.axis, unit: f.unit, auto: f.auto || null, off: !f.on, marks, guess, updatedAt: now };
+  return id;
 }
+const garder = () => { persist(); sync(); };
 
 /* ---------- évènements ---------- */
-// Revenir au suivi : l'onglet du bas, la flèche du haut, le titre ou le badge, qui sert dans les deux sens.
+// Passer du suivi au profil : l'interrupteur du haut, le badge (dans les deux sens), et « ← Suivi » en bas.
 const auProfil = () => !$('nav-profil').hidden;
-for (const id of ['retour', 'haut']) $(id).onclick = () => show(avant);
-$('titre').onclick = () => { if (auProfil()) show(avant); };
+for (const id of ['retour', 'vers-suivi']) $(id).onclick = () => show(avant);
+$('vers-profil').onclick = () => show('profil');
 $('rang').onclick = () => show(auProfil() ? avant : 'profil');
 for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev => {
   const b = ev.target.closest('button');
@@ -178,7 +235,12 @@ for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev =>
   if (d.who) { data.lib.plan.bareme = { id: 'bareme', who: d.who, updatedAt: now }; persist(); render(); if (box === 'epreuves') drawEpreuves(); sync(); }
   else if (d.aller !== undefined) voirEpreuve();
   else if (d.test && b.type !== 'submit') voirEpreuve(d.test);
-  else if (d.ep !== undefined) ouvrirEpreuve(d.ep);
+  else if (d.ep !== undefined) ouvrirEpreuve(d.ep, { seuils: d.seuils !== undefined });
+  else if (d.epdans) ouvrirEpreuve(null, { axis: d.epdans });
+  else if (d.eplie !== undefined) { // depuis la fiche d'un axe : on l'enregistre, et on y revient ensuite
+    const { tab } = fiche, id = saveFiche();
+    if (id) { garder(); ouvrirEpreuve(d.eplie || null, { axis: id, from: id, tab, seuils: !!d.eplie }); }
+  } else if (d.fwho) { fiche.who = d.fwho; drawEpreuves(); }
   else if (d.axe !== undefined) ouvrirAxe(d.axe);
   else if (d.compter) {
     const tip = indice(epreuveDef(d.compter)), id = newId();
@@ -186,14 +248,14 @@ for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev =>
   } else if (d.rmperf) {
     if (b.textContent === '✕') { b.textContent = 'Sûr ?'; return; }
     data.lib.perfs[d.rmperf] = { ...data.lib.perfs[d.rmperf], deleted: true, updatedAt: now }; enregistrer();
-  } else if (d.act === 'save') saveFiche();
-  else if (d.act === 'cancel') { fiche = null; drawEpreuves(); scrollTo(0, 0); }
+  } else if (d.act === 'save') { const id = saveFiche(); if (id) { garder(); fermer(id); } }
+  else if (d.act === 'cancel') fermer();
   else if (d.act === 'reset' || d.act === 'delete') {
     const f = fiche;
     if (d.act === 'delete' && f.t === 'axe' && epreuveIds().some(id => epreuveDef(id).axis === f.key)) return void ($('fichemsg').textContent = 'Déplace ou supprime d’abord ses épreuves, ou masque l’axe.');
     if (d.act === 'delete' && b.textContent === 'Supprimer') { b.textContent = 'Sûr ? Appuie encore'; return; }
     data.lib[f.t === 'ep' ? 'epreuves' : 'axes'][f.key] = { id: f.key, [d.act === 'reset' ? 'reset' : 'deleted']: true, updatedAt: now };
-    fiche = null; enregistrer(); scrollTo(0, 0);
+    garder(); fermer();
   }
 });
 $('epreuves').addEventListener('input', ev => {
@@ -201,9 +263,20 @@ $('epreuves').addEventListener('input', ev => {
   if (fiche) $('fichemsg').textContent = '';
   if (el.form?.dataset.test) saisies[el.form.dataset.test] = Object.fromEntries(new FormData(el.form));
   else if (fiche && x) fiche[x] = el.type === 'checkbox' ? el.checked : el.value;
-  else if (fiche && m) fiche.m[m] = el.value;
+  else if (fiche && el.dataset.epon) fiche.list[el.dataset.epon].on = el.checked;
+  else if (fiche && m) { fiche.ms[fiche.who][m] = el.value; const gris = deduits(); $('epreuves').querySelectorAll('[data-m]').forEach(i => { i.placeholder = gris[i.dataset.m]; }); }
 });
-$('epreuves').addEventListener('change', ev => { if (fiche && ev.target.dataset.x === 'unit') drawEpreuves(); });
+$('epreuves').addEventListener('change', ev => {
+  const { x, prendre } = ev.target.dataset, f = fiche;
+  if (!f) return;
+  if (prendre !== undefined && ev.target.value) { f.list.push({ id: ev.target.value, on: true }); drawEpreuves(); }
+  // Partir d'un exercice remplit le nom et ce qu'on mesure.
+  if (x === 'auto' && !f.key && f.auto) {
+    const [cat, n] = exoDe(f), cols = cat && exCols(cat, n);
+    f.name = cat ? n : 'Traction lestée'; f.unit = !cat || (cols.load && CORPS[n] === 1) ? 'lest' : cols.count === 's' ? 'tenue' : cols.load ? 'kg' : 'reps';
+  }
+  if (x === 'unit' || x === 'auto') drawEpreuves();
+});
 $('epreuves').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? epOpen.add(k) : epOpen.delete(k); }, true);
 $('epreuves').addEventListener('submit', ev => {
   ev.preventDefault();
@@ -219,6 +292,6 @@ $('epreuves').addEventListener('submit', ev => {
 });
 // Flèche retour du téléphone : ferme la fiche, puis remonte vers Profil, puis vers le suivi.
 function reculer() {
-  if (!$('tab-epreuves').hidden && fiche) { fiche = null; drawEpreuves(); scrollTo(0, 0); }
+  if (!$('tab-epreuves').hidden && fiche) fermer();
   else show($('tab-epreuves').hidden ? avant : 'profil');
 }

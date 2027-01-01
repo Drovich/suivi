@@ -76,12 +76,24 @@ function partCote(c) {
 }
 
 /* ---------- perfs ---------- */
+const exoDe = t => { const at = (t.auto || '').indexOf('|'); return at < 0 ? [] : [t.auto.slice(0, at), t.auto.slice(at + 1)]; };
+// La meilleure série d'un exercice dans une séance, dans l'unité de l'épreuve.
+function meilleureSerie(t, e, name) {
+  let best = 0;
+  for (const m of e.ex || []) {
+    if (m.name !== name || (e.open && !m.log)) continue;
+    const sec = (m.u ?? exCols(e.type, name).count) === 's', reps = Math.max(0, ...(m.log ? m.log.map(s => s.r) : [m.reps || 0]));
+    if (t.unit === 'tenue' ? sec : t.unit === 'reps' ? !sec : false) best = Math.max(best, reps);
+    if (['kg', 'lest'].includes(t.unit) && m.load > 0 && !sec && reps >= 1 && reps <= 12) best = Math.max(best, maxEstime(t, m.load, reps));
+  }
+  return best;
+}
 // Saisies à la main, plus celles que le suivi connaît déjà (tests max de tractions, max mesuré d'un exercice).
 function perfsDe(t) {
   const own = Object.values(data.lib.perfs).filter(p => !p.deleted && p.test === t.id);
   let auto = [];
-  if (t.auto === 'tractions') auto = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.load != null).map(e => ({ date: e.date, value: e.load, auto: 'test max, prise ' + e.grip.toLowerCase() }));
-  else if (t.auto) { const at = t.auto.indexOf('|'); auto = maxList(t.auto.slice(0, at), t.auto.slice(at + 1)).map(v => ({ date: v.date, value: v.value, auto: 'max mesuré de l’exercice' })); }
+  if (t.auto === 'tractions' && t.unit === 'lest') auto = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.load != null).map(e => ({ date: e.date, value: e.load, auto: 'test max, prise ' + e.grip.toLowerCase() }));
+  else if (t.auto && ['kg', 'lest'].includes(t.unit)) auto = maxList(...exoDe(t)).map(v => ({ date: v.date, value: v.value, auto: 'max mesuré de l’exercice' }));
   return [...own, ...auto].sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 const meilleure = t => perfsDe(t).reduce((best, p) => !best || sens(t) * (p.value - best.value) > 0 ? p : best, null);
@@ -92,12 +104,13 @@ function maxEstime(t, w, r) {
 }
 // Une meilleure série ou course déjà notée dans le suivi, si elle bat la perf connue : proposée, jamais comptée d'office.
 function indice(t) {
-  const km = { km5: 5, km10: 10 }[t.id], kind = { tractions: 'tractions', pompes: 'pompes' }[t.id];
+  const km = { km5: 5, km10: 10 }[t.id], kind = { tractions: 'tractions', pompes: 'pompes' }[t.id], [cat, name] = exoDe(t);
   let best = null;
-  if (km || kind) for (const e of live()) {
+  if (km || kind || name) for (const e of live()) {
     let v = 0;
     if (kind && e.type === kind && e.kind !== 'test') v = Math.max(e.reps || 0, ...(e.series || []).map(s => s.r));
     if (km && e.type === 'course' && e.distance >= km && e.duration) v = Math.round(e.duration * 60 * km / e.distance);
+    if (name && e.type === cat) v = Math.max(v, meilleureSerie(t, e, name));
     if (v && (!best || sens(t) * (v - best.value) > 0)) best = { value: v, date: e.date };
   }
   const known = meilleure(t);

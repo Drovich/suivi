@@ -180,9 +180,19 @@ button.target{width:100%;margin:0;background:none;border:0;border-top:1px solid 
 .perf{margin:10px 0}.perf .row{align-items:flex-end}.perf .row button{padding:11px 16px;font-size:15px}
 #epreuves .info>.ghost{margin-top:12px}
 .bareme td:first-child{width:46px}.bareme td:last-child{color:var(--mut)}.bareme .ici td{font-weight:700;color:var(--fg)}
-#titre,#rang,#gear{flex:none;white-space:nowrap}#sync{text-align:right}
+#rang,#gear{flex:none;white-space:nowrap}#sync{text-align:right;padding-left:10px}
 .bareme+.hint{margin-top:8px}
-#haut{flex:none;margin:0 10px 0 0;padding:6px 13px;background:none;border:1px solid var(--line);border-radius:10px;color:var(--fg);font-size:18px;line-height:22px}
+#bascule{display:flex;flex:none;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#bascule button{padding:6px 13px;border:0;border-radius:9px;background:none;color:var(--mut);font-size:15px}
+#bascule button.on{background:var(--acc);color:var(--card);font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header.profil{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}
-header.profil #titre{cursor:pointer}header.profil #sync{flex:1}
 #epreuves details{scroll-margin-top:70px}
+#seuils{scroll-margin-top:70px}
+.seuil{display:flex;align-items:center;gap:10px;margin:8px 0;color:var(--fg);font-size:15px}
+.seuil>span:nth-child(2){flex:1}.seuil small{display:block;color:var(--mut);font-size:12px}.seuil input{flex:none;width:112px;margin:0}
+.ligne{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.ligne:first-child{border:0}
+.ligne label{flex:1;display:flex;align-items:center;gap:10px;margin:0;color:var(--fg);font-size:15px}.ligne input{width:20px;height:20px;margin:0;flex:none}
+.ligne .small,#epreuves .info .axe .small,button.gerer{padding:6px 10px;margin:0;font-size:13px}button.gerer{margin-top:10px}
+#epreuves .info .axe h3{margin:0}#epreuves .info .axe{margin-top:16px}
+.axe.titre{gap:6px}
