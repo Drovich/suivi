@@ -26,16 +26,27 @@ const EPREUVES0 = {
   couche: { name: 'Développé couché', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [70, 87.5, 105, 127.5, 160, 247.5], f: [32.5, 45, 57.5, 72.5, 97.5, 120] } },
   terre: { name: 'Soulevé de terre', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [112.5, 142.5, 167.5, 202.5, 252.5, 355], f: [62.5, 82.5, 100, 125, 160, 215] } },
   squat: { name: 'Squat', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [95, 120, 145, 172.5, 217.5, 337.5], f: [52.5, 67.5, 85, 105, 137.5, 197.5] } },
+  militaire: { name: 'Développé militaire', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [45, 57.5, 67.5, 85, 107.5, 165], f: [20, 30, 37.5, 45, 60, 100] } },
   lestee: { name: 'Traction lestée', axis: 'force', unit: 'lest', auto: 'tractions', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Z : niveau des championnats du monde.', marks: { h: [13, 26, 37, 52, 73, 90], f: [-5, 4, 12, 23, 38, 50] } },
   detente: { name: 'Détente verticale', axis: 'explosivite', unit: 'cm', tous: true, approx: [4, 5], src: 'Cooper Institute, adultes de 20 à 29 ans, sportifs ou non.', marks: { h: [44, 50, 54, 60, 74, 90], f: [32, 37, 40, 44, 51, 65] } },
   longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', tous: true, approx: TOUS, src: 'Estimé à partir d’une moyenne de 2,03 m (hommes) et 1,63 m (femmes).', marks: { h: [178, 195, 211, 229, 274, 317], f: [141, 156, 169, 184, 222, 257] } },
+  triple: { name: 'Triple bond sans élan', axis: 'explosivite', unit: 'cm', tous: true, approx: TOUS, src: 'Estimé à partir du saut en longueur sans élan et de repères d’entraîneurs.', marks: { h: [500, 555, 610, 675, 835, 1000], f: [395, 445, 490, 545, 675, 810] } },
+  epaule: { name: 'Épaulé debout (power clean)', axis: 'explosivite', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [65, 80, 95, 112.5, 140, 210], f: [40, 50, 57.5, 70, 85, 130] } },
+  m60: { name: '60 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [11.4, 10.5, 9.8, 9, 8.2, 6.8], f: [12.6, 11.6, 10.8, 10, 9.1, 7.6] } },
   m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [18.1, 16.7, 15.5, 14.2, 12.8, 10.5], f: [19.9, 18.3, 17, 15.7, 14.2, 11.7] } },
+  m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [37.5, 34.6, 32.2, 29.3, 26.3, 21.2], f: [41.1, 37.7, 35, 32.2, 29.1, 23.8] } },
   m400: { name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [85, 77, 71, 65, 58, 47], f: [98, 90, 83, 76, 67, 54] } },
+  km1: { name: '1 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [230, 207, 190, 173, 157, 143], f: [276, 247, 225, 205, 184, 167] } },
   km5: { name: '5 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : environ le 1 000e mondial de l’année.', marks: { h: [1578, 1426, 1308, 1186, 1050, 840], f: [1908, 1720, 1572, 1418, 1242, 985] } },
   km10: { name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : aligné sur celui du 5 km.', marks: { h: [3374, 3048, 2793, 2525, 2220, 1770], f: [3906, 3534, 3245, 2944, 2606, 2080] } },
+  semi: { name: 'Semi-marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [7361, 6653, 6108, 5550, 4934, 3840], f: [8515, 7720, 7105, 6470, 5763, 4560] } },
+  marathon: { name: 'Marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [15750, 14079, 12797, 11491, 10062, 8100], f: [18170, 16336, 14906, 13419, 11748, 9420] } },
   tractions: { name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [7, 11, 15, 21, 30, 50], f: [1, 4, 8, 12, 19, 35] } },
   pompes: { name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
+  dips: { name: 'Dips', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [10, 17, 23, 31, 43, 75], f: [1, 7, 12, 18, 29, 57] } },
   muscleup: { name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
+  pistol: { name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Compte ta jambe la plus faible.', marks: { h: [4, 10, 15, 23, 35, 65], f: [2, 7, 11, 15, 24, 47] } },
+  gainage: { name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [4, 5], src: 'Étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.).', marks: { h: [79, 97, 122, 157, 310, 600], f: [48, 63, 84, 108, 225, 480] } },
 };
 for (const id in EPREUVES0) EPREUVES0[id].id = id;
 const axeDef = id => ({ ...AXES0[id], ...custom('axes', id) });
@@ -104,7 +115,7 @@ function maxEstime(t, w, r) {
 }
 // Une meilleure série ou course déjà notée dans le suivi, si elle bat la perf connue : proposée, jamais comptée d'office.
 function indice(t) {
-  const km = { km5: 5, km10: 10 }[t.id], kind = { tractions: 'tractions', pompes: 'pompes' }[t.id], [cat, name] = exoDe(t);
+  const km = { km5: 5, km10: 10, semi: 21.1, marathon: 42.195 }[t.id], kind = { tractions: 'tractions', pompes: 'pompes' }[t.id], [cat, name] = exoDe(t);
   let best = null;
   if (km || kind || name) for (const e of live()) {
     let v = 0;

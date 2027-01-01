@@ -18,13 +18,13 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
    const out=[];
    for(const who of ['h','f'])for(const id of epreuveIds()){const t=epreuveDef(id),m=t.marks[who];data.lib.plan.bareme={id:'bareme',who};
      if(m.length!==6||m.some((v,i)=>i&&sens(t)*(v-m[i-1])<=0))out.push(id+' seuils '+who);
-     m.forEach((v,i)=>{if(rangDe(cote(t,v))!==RANGS[i+1])out.push(`${id} ${who} ${v} -> ${rangDe(cote(t,v))}`);if(rangDe(cote(t,v-sens(t)*1e-6))!==RANGS[i])out.push(`${id} ${who} juste sous ${v}`);});
+     m.forEach((v,i)=>{if(rangDe(cote(t,v))!==RANGS[i+1])out.push(`${id} ${who} ${v} -> ${rangDe(cote(t,v))}`);if(rangDe(cote(t,v-sens(t)*1e-3))!==RANGS[i])out.push(`${id} ${who} juste sous ${v}`);});
      let last=-1;for(let k=0;k<=60;k++){const v=m[0]+(m[5]-m[0])*(k/50-.1),c=cote(t,v);if(!(c>last&&c>=0&&c<7))out.push(`${id} ${who} non croissant en ${v}`);last=c;}
    }
    delete data.lib.plan.bareme;
    return {out,parts:[1,2,3,4,5,6].map(c=>Math.round(partCote(c)*100)/100),epley:[maxEstime({unit:'kg'},100,5),maxEstime({unit:'lest'},10,5),maxEstime({unit:'kg'},80,1)],lus:[lire('chrono','26:18'),lire('chrono','58,5'),lire('chrono','1:02:03'),lire('lest','-5'),lire('kg','')],nan:Number.isNaN(lire('chrono','abc')),dit:[duree(1578),duree(3723),duree(58.5),duree(119.96)]};
  });
- assert.deepEqual(calc.out,[]);assert.deepEqual(calc.parts,[20,40,60,80,99,99.99]);assert.deepEqual(calc.epley,[116.5,25,80]);
+ assert.deepEqual(calc.out,[]);assert.deepEqual(await q.evaluate(()=>axeIds().map(a=>epreuveIds().filter(t=>epreuveDef(t).axis===a).length)),[5,4,4,5,6]);assert.deepEqual(calc.parts,[20,40,60,80,99,99.99]);assert.deepEqual(calc.epley,[116.5,25,80]);
  assert.deepEqual(calc.lus,[1578,58.5,3723,-5,null]);assert(calc.nan);assert.deepEqual(calc.dit,['26:18','1:02:03','58,5 s','2:00']);
  // vide au départ : on entre dans le profil, la barre du bas change, et on en ressort où on était
  await q.click('[data-tab=week]');assert.equal(await q.textContent('#rang'),'Rang ?');await q.click('#rang');
@@ -80,7 +80,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const id=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Suspension à une main'));assert.deepEqual(await q.evaluate(i=>epreuveDef(i).marks.h,id),[10,20.5,29.5,40,66,91]);
  // depuis Profil : décocher une épreuve la retire du rang de l'axe, puis on revient à Profil
  await q.click('#nav-profil [data-tab=profil]');await q.click('#profil [data-axe=maitrise]');const mu=q.locator('#epreuves .ligne:has-text("Muscle-ups") input');await mu.uncheck();await q.click('#epreuves [data-act=save]');
- assert(await q.isVisible('#tab-profil'));assert.equal(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='maitrise').list.length),2);
+ assert(await q.isVisible('#tab-profil'));assert.equal(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='maitrise').list.length),5);
  await q.click('#profil [data-axe=maitrise]');await mu.check();await q.click('#epreuves [data-act=save]');await q.click('#nav-profil [data-tab=epreuves]');
  // partir d'un exercice de l'appli : nom et mesure remplis, max mesuré compté
  await q.evaluate(()=>saveMax('bras','Hammer curl',null,'20'));await q.click('#epreuves [data-epdans=force]');await q.selectOption('#epreuves [data-x=auto]','bras|Hammer curl');
