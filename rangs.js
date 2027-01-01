@@ -73,9 +73,9 @@ const DECLIN = {
   force: [0.94, 0.86, 0.76, 0.63], // compétitions de force athlétique depuis 2020
   puissance: [0.92, 0.82, 0.7, 0.57], // estimé : la puissance baisse un peu plus vite que la force
   detente: [0.89, 0.79, 0.66, 0.56], longueur: [0.92, 0.84, 0.76, 0.66], // mêmes tables que les seuils ; 70 ans et plus estimé
-  // Répétitions : moyenne de la baisse d'un âge à l'autre dans les tables d'Arscorpus. Elles s'arrêtent à « 60 et plus » : 70 ans est prolongé.
-  pompes: [0.77, 0.61, 0.43, 0.3], tractions: [0.71, 0.48, 0.32, 0.2], squats: [0.79, 0.6, 0.42, 0.28],
-  dips: [0.74, 0.55, 0.38, 0.25], reps: [0.75, 0.56, 0.4, 0.26], // entre les pompes et les tractions
+  // Répétitions : moyenne de la baisse d'un âge à l'autre dans les tables d'Arscorpus. Elles s'arrêtent à « 60 et plus » : à 70 ans, la baisse en % de la décennie d'avant est doublée.
+  pompes: [0.77, 0.61, 0.43, 0.18], tractions: [0.71, 0.48, 0.32, 0.11], squats: [0.79, 0.6, 0.42, 0.17],
+  dips: [0.74, 0.55, 0.38, 0.15], reps: [0.75, 0.56, 0.4, 0.17], // entre les pompes et les tractions
   tenue: [0.9, 0.8, 0.7, 0.6], // estimé
 };
 function declin(t) {
