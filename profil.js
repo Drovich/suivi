@@ -3,7 +3,7 @@
 let fiche = null; // formulaire ouvert : une épreuve ou un axe
 const epOpen = new Set(), saisies = {}; // épreuves dépliées, perfs commencées
 const pourcent = p => (p > 99 ? plain(p) : p < 1 ? 'moins de 1' : Math.round(p)) + ' %';
-const gens = t => (versus() === 'f' ? 'des femmes' : 'des hommes') + (t?.tous ? '' : ' qui s’entraînent');
+const gens = t => (versus() === 'f' ? 'des femmes' : 'des hommes') + (trancheAge() ? ' ' + AGES[trancheAge()][2] : '') + (t?.tous ? '' : ' qui s’entraînent');
 // Sous 20 % de confiance, la lettre pâlit et porte un « ? ».
 const ecrit = (c, conf) => c == null ? '–' : rangDe(c) + (conf < DOUTE ? '?' : '');
 const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}">${ecrit(c, conf)}</span>`;
@@ -57,7 +57,7 @@ function drawBadge(b) {
   el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < PLEIN ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '');
   el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c) + (b.conf < DOUTE ? ' à confirmer' : '')));
 }
-const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><div class="chips">${[['h', 'Hommes'], ['f', 'Femmes']].map(([k, l]) => `<button type="button" data-who="${k}" class="${versus() === k ? 'on' : ''}" aria-pressed="${versus() === k}">${l}</button>`).join('')}</div></div>`;
+const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><select data-bareme="who" aria-label="Hommes ou femmes">${options([['h', 'Hommes'], ['f', 'Femmes']], versus())}</select><select data-bareme="age" aria-label="Tranche d’âge">${options(AGES, AGES[trancheAge()][0])}</select></div>`;
 function profilHtml(b) {
   const low = b.axes.filter(x => !x.a.apart && x.list.length).sort((x, y) => x.conf - y.conf)[0], nom = x => esc((x.a.short || x.a.name).toLowerCase());
   const empty = b.axes.filter(x => !x.a.apart && x.list.length && x.c == null);
@@ -97,8 +97,8 @@ function epreuveHtml({ t, best, c, f, record }) {
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
     ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
-    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record)}
-    ${t.src ? `<div class="hint">${esc(t.src)}</div>` : ''}
+    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}, ${AGES[trancheAge()][1].toLowerCase()}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record)}
+    ${t.src || trancheAge() ? `<div class="hint">${esc(t.src || '')}${trancheAge() ? ' Seuils des moins de 40 ans, adaptés à cette tranche d’âge.' : ''}</div>` : ''}
     <button type="button" class="ghost" data-ep="${esc(t.id)}">Modifier l’épreuve</button></div></details>`;
 }
 function drawEpreuves(b = bilan()) {
@@ -168,6 +168,7 @@ const MESURE = { kg: 'En kilos.', lest: 'En kilos ajoutés à ton poids.', reps:
 function seuilsHtml() {
   const f = fiche, base = EPREUVES0[f.key], gris = deduits(), other = f.who === 'f' ? 'hommes' : 'femmes', low = UNITES[f.unit].low;
   return `<h2 id="seuils">Seuils de chaque rang</h2>
+    <p class="hint">Pour les moins de 40 ans. L’appli les adapte ensuite à ta tranche d’âge.</p>
     <div class="chips">${Object.entries(QUI).map(([k, l]) => `<button type="button" data-fwho="${k}" class="${f.who === k ? 'on' : ''}" aria-pressed="${f.who === k}">${l}</button>`).join('')}</div>
     <p class="hint">${low ? 'Le temps à ne pas dépasser' : 'La perf minimum'} pour entrer dans le rang. ${MESURE[f.unit]} <b>Deux cases suffisent</b>, par exemple D et A : l’appli déduit les autres, en gris.${base ? ' Tout vider remet les seuils d’origine.' : ` Si tu laisses « ${QUI[f.who]} » vide, les seuils ${other} servent pour les deux.`}</p>
     ${TOUS.map(i => `<label class="seuil"><span class="rang r-${RANGS[i + 1]}">${RANGS[i + 1]}</span><span>${NIVEAUX[i]}<small>mieux que ${BATTUS[i]}</small></span><input data-m="${i}" aria-label="Seuil du rang ${RANGS[i + 1]}" value="${esc(f.ms[f.who][i])}" placeholder="${esc(gris[i])}" inputmode="${TEMPS.includes(f.unit) ? 'text' : 'decimal'}"></label>`).join('')}`;
@@ -258,8 +259,7 @@ for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev =>
   const b = ev.target.closest('button');
   if (!b) return;
   const d = b.dataset, now = Date.now();
-  if (d.who) { data.lib.plan.bareme = { id: 'bareme', who: d.who, updatedAt: now }; persist(); render(); if (box === 'epreuves') drawEpreuves(); sync(); }
-  else if (d.aller !== undefined) voirEpreuve();
+  if (d.aller !== undefined) voirEpreuve();
   else if (d.test && b.type !== 'submit') voirEpreuve(d.test);
   else if (d.ep !== undefined) ouvrirEpreuve(d.ep, { seuils: d.seuils !== undefined });
   else if (d.epdans) ouvrirEpreuve(null, { axis: d.epdans });
@@ -291,6 +291,16 @@ $('epreuves').addEventListener('input', ev => {
   else if (fiche && x) fiche[x] = el.type === 'checkbox' ? el.checked : el.value;
   else if (fiche && el.dataset.epon) fiche.list[el.dataset.epon].on = el.checked;
   else if (fiche && m) { fiche.ms[fiche.who][m] = el.value; const gris = deduits(); $('epreuves').querySelectorAll('[data-m]').forEach(i => { i.placeholder = gris[i.dataset.m]; }); }
+});
+// À qui on se compare : hommes ou femmes, et la tranche d'âge.
+for (const box of ['profil', 'epreuves']) $(box).addEventListener('change', ev => {
+  const k = ev.target.dataset.bareme;
+  if (!k) return;
+  data.lib.plan.bareme = { id: 'bareme', who: versus(), age: AGES[trancheAge()][0], [k]: ev.target.value, updatedAt: Date.now() };
+  persist(); render();
+  if (box === 'epreuves') drawEpreuves();
+  $(box).querySelector(`[data-bareme="${k}"]`).focus();
+  sync();
 });
 $('epreuves').addEventListener('change', ev => {
   const { x, prendre } = ev.target.dataset, f = fiche;

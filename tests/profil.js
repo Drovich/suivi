@@ -50,8 +50,13 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('#nav-profil [data-tab=profil]');assert(!(await q.textContent('#profil')).includes('provisoire'));assert.equal(await q.locator('.toile .point').count(),5);
  assert((await q.textContent('#profil')).includes('des hommes qui s’entraînent'));const before=await q.evaluate(()=>bilan().c);assert(before>2&&before<3,String(before));await shot('p2');
  // le barème change à tout moment, sans rien perdre
- await q.click('#profil [data-who=f]');assert((await q.textContent('#profil')).includes('des femmes qui s’entraînent'));assert((await q.evaluate(()=>bilan().c))>before+.5);
- await q.reload();assert.equal(await q.evaluate(()=>versus()),'f');await q.click('#rang');await q.click('#profil [data-who=h]');assert.equal(await q.evaluate(()=>bilan().c),before);
+ await q.selectOption('#profil [data-bareme=who]','f');assert((await q.textContent('#profil')).includes('des femmes qui s’entraînent'));assert((await q.evaluate(()=>bilan().c))>before+.5);
+ await q.reload();assert.equal(await q.evaluate(()=>versus()),'f');await q.click('#rang');await q.selectOption('#profil [data-bareme=who]','h');assert.equal(await q.evaluate(()=>bilan().c),before);
+ // la tranche d'âge : plus on est âgé, plus le même résultat vaut cher, et le choix hommes/femmes reste
+ const ages=await q.evaluate(()=>{const out=[],keep=data.lib.plan.bareme;for(const who of ['h','f']){let prev={};for(const a of AGES){data.lib.plan.bareme={id:'bareme',who,age:a[0]};for(const id of epreuveIds()){const t=epreuveDef(id),m=seuils(t),s=sens(t);if(m.some(v=>!Number.isFinite(v))||m.some((v,i)=>i&&s*(v-m[i-1])<=0))out.push(`${id} ${who} ${a[0]} ${m}`);if(prev[id]&&(m.some((v,i)=>s*(v-prev[id][i])>1.01)||s*(m[3]-prev[id][3])>0))out.push(`${id} ${who} ${a[0]} pas plus facile : ${m}`);prev[id]=m;}}}data.lib.plan.bareme=keep;return out;});assert.deepEqual(ages,[]);
+ await q.selectOption('#profil [data-bareme=age]','50');assert((await q.textContent('#profil')).includes('des hommes de 50 à 59 ans'));assert(await q.evaluate(()=>bilan().c)>before+.5);await shot('p10');
+ await q.selectOption('#profil [data-bareme=who]','f');assert.deepEqual(await q.evaluate(()=>[versus(),trancheAge()]),['f',2]);await q.reload();assert.deepEqual(await q.evaluate(()=>[versus(),trancheAge()]),['f',2]);
+ await q.click('#rang');await q.selectOption('#profil [data-bareme=who]','h');await q.click('#nav-profil [data-tab=epreuves]');await q.selectOption('#epreuves [data-bareme=age]','0');assert.equal(await q.evaluate(()=>bilan().c),before);await q.click('#nav-profil [data-tab=profil]');
  // un test max noté dans le suivi compte tout seul
  await q.click('#retour');await q.click('[data-type=tractions]');await q.selectOption('#kind','test');await q.selectOption('#grip','Neutre');await q.fill('#load','40');await q.click('#save');
  await q.click('#rang');await q.click('#profil [data-test=lestee]');assert(await q.isVisible('#tab-epreuves'));assert.equal(await rank('lestee'),'B');assert((await ep('lestee').textContent()).includes('test max, prise neutre'));assert((await ep('lestee').textContent()).includes('meilleure'));
