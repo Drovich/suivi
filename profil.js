@@ -9,7 +9,9 @@ const ecrit = (c, conf) => c == null ? '–' : rangDe(c) + (conf < DOUTE ? '?' :
 // Le cadre d'un rang pas encore sûr : un pointillé, recouvert d'un trait continu à mesure que la confiance monte (entier à PLEIN).
 const plein = conf => Math.min(1, Math.max(0, conf) / PLEIN).toFixed(3);
 const cadre = conf => `<svg class="cadre" viewBox="0 0 32 26" preserveAspectRatio="none" aria-hidden="true">${['fond', 'fait'].map(k => `<rect class="${k}" x="1" y="1" width="30" height="24" rx="7" pathLength="${k === 'fond' ? 24 : 1}" stroke-dasharray="${k === 'fond' ? '0.45 0.55' : plein(conf) + ' 1'}"/>`).join('')}</svg>`;
-const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}">${ecrit(c, conf)}${cls === 'prov' ? cadre(conf) : ''}</span>`;
+const eclat = conf => conf > 1.001 ? ' eclat' : '';
+const etoile = (x, y, r) => `<path class="etoile" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z"/>`;
+const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}${eclat(conf)}">${ecrit(c, conf)}${cls === 'prov' ? cadre(conf) : ''}</span>`;
 const barre = c => `<progress max="1" value="${etage(c) === 6 ? 1 : (c - etage(c)).toFixed(3)}"></progress>`;
 // Ce qu'il manque pour le rang suivant.
 function suite(t, v) {
@@ -22,13 +24,13 @@ function suite(t, v) {
 const depuis = date => { const d = days(date, today()); return d < 60 ? `il y a ${d} jour${d > 1 ? 's' : ''}` : d < 700 ? `il y a ${Math.round(d / 30.4)} mois` : `il y a ${Math.round(d / 365)} ans`; };
 const ageTxt = x => x.f < 0.5 ? ` · ${depuis(perfsDe(x.t)[0].date)}, ${x.f ? 'à refaire' : 'ne compte plus'}` : '';
 const confTxt = v => `<div class="conf"><span>Confiance ${v > 0 && v < 0.01 ? 'moins de 1' : Math.round(v * 100)} %</span><progress max="1" value="${Math.min(1, v).toFixed(3)}"></progress></div>`;
-// Le rang global : un cadre en pointillés qui se remplit avec la confiance, plein à 90 %, doublé à 100 %, triplé au-delà de 105 %. Sous 20 %, la lettre aussi est en pointillés, sous un « ? ».
+// Le rang global : un cadre en pointillés qui se remplit avec la confiance, entier à 90 % ; le rang devient plein à 98 %, doublé à 100 %, il brille au-delà et se triple à 105 %. Sous 20 %, la lettre aussi est en pointillés, sous un « ? ».
 function sceau(c, conf) {
-  const full = conf >= PLEIN, doute = conf < DOUTE;
+  const full = conf >= REMPLI, doute = conf < DOUTE;
   const ring = (k, w, extra = '') => `<rect x="${k}" y="${k}" width="${96 - 2 * k}" height="${96 - 2 * k}" rx="${Math.max(4, 24 - k)}" stroke-width="${w}" ${extra}/>`;
-  return `<svg class="sceau r-${rangDe(c)}${full ? ' plein' : ''}" viewBox="0 0 96 96" role="img" aria-label="Rang ${rangDe(c)}${doute ? ' à confirmer' : ''}, confiance ${Math.round(conf * 100)} %">
+  return `<svg class="sceau r-${rangDe(c)}${full ? ' plein' : ''}${eclat(conf)}" viewBox="0 0 96 96" role="img" aria-label="Rang ${rangDe(c)}${doute ? ' à confirmer' : ''}, confiance ${Math.round(conf * 100)} %">
     ${conf >= 1.05 ? ring(1, 1.5, 'class="anneau"') : ''}${conf >= 0.995 ? ring(5, 1.5, 'class="anneau"') : ''}${full ? ring(11, 4) : ring(11, 2, 'class="fond" pathLength="32" stroke-dasharray="0.45 0.55"') + ring(11, 4, `class="fait" pathLength="1" stroke-dasharray="${plein(conf)} 1"`)}
-    <text x="48" y="${doute ? 71 : 64}" text-anchor="middle"${doute ? ' class="vague"' : ''}>${rangDe(c)}</text>${doute ? '<text x="48" y="61" text-anchor="middle" class="ask">?</text>' : ''}</svg>`;
+    <text x="48" y="${doute ? 71 : 64}" text-anchor="middle"${doute ? ' class="vague"' : ''}>${rangDe(c)}</text>${doute ? '<text x="48" y="61" text-anchor="middle" class="ask">?</text>' : ''}${eclat(conf) ? etoile(94, 3, 10) + etoile(2, 93, 7) : ''}</svg>`;
 }
 
 /* ---------- la toile ---------- */
@@ -58,8 +60,8 @@ function drawBadge(b) {
   const el = $('rang');
   if (b.c != null && b.conf < DOUTE) el.innerHTML = `<svg viewBox="0 0 30 28" aria-hidden="true"><text x="15" y="25" text-anchor="middle" class="vague">${rangDe(b.c)}</text><text x="15" y="20.5" text-anchor="middle" class="ask">?</text></svg>`;
   else el.textContent = b.c == null ? 'Rang ?' : rangDe(b.c);
-  if (b.c != null && b.conf < PLEIN) el.insertAdjacentHTML('beforeend', cadre(b.conf));
-  el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < PLEIN ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '');
+  if (b.c != null && b.conf < REMPLI) el.insertAdjacentHTML('beforeend', cadre(b.conf));
+  el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < REMPLI ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '') + eclat(b.conf);
   el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c) + (b.conf < DOUTE ? ' à confirmer' : '')));
 }
 const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><select data-bareme="who" aria-label="Hommes ou femmes">${options([['h', 'Hommes'], ['f', 'Femmes']], versus())}</select><select data-bareme="age" aria-label="Tranche d’âge">${options(AGES, AGES[trancheAge()][0])}</select></div>`;
@@ -74,7 +76,7 @@ function profilHtml(b) {
   return `${choixBareme()}<div class="card">${head}${toile(b.axes, old)}${old && toile(b.axes) ? `<div class="hint centre">En gris : le ${esc(longDate(old.date))}</div>` : ''}
       <details class="regle"><summary>Comment c’est calculé ?</summary><ul><li>Une perf perd du poids avec l’âge. Elle en perd la moitié en ${esc(b.axes.map(x => `${VIES.find(v => v[0] === vieAxe(x.a.id))?.[1] || vieAxe(x.a.id) + ' mois'} (${(x.a.short || x.a.name).toLowerCase()})`).join(', '))}, et ne compte plus après trois fois et demie ce délai. Ça se change dans « Gérer les épreuves ».</li><li>Une perf récente moins bonne fait baisser le niveau peu à peu, le vieux record s’efface doucement.</li><li>Les bons rangs pèsent un peu plus : ×1,3 pour B, ×1,5 pour S.</li><li>Un axe est sûr à 100 % avec 60 % de ses épreuves faites récemment. En faire plus monte jusqu’à 110 %.</li><li>Un axe plus sûr compte davantage dans le rang global.</li><li>Sous 20 % de confiance, le rang porte un « ? ».</li></ul></details></div>
     ${evolutionHtml(b)}
-    ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < PLEIN ? 'prov' : '')}</div>
+    ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < REMPLI ? 'prov' : '')}</div>
       <div class="mut">${x.c == null ? (x.list.some(y => y.best) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
       ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
       <button type="button" class="ghost small gerer" data-axe="${esc(x.a.id)}">Gérer les épreuves</button></div>`).join('')}`;

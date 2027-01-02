@@ -179,7 +179,7 @@ function indice(t) {
 }
 /* ---------- fraîcheur, confiance et moyennes ---------- */
 // Les réglages : part des épreuves d'un axe qui suffit pour 100 %, avantage des bons rangs, cadre plein, et rang « ? » en dessous.
-const PART_UTILE = 0.6, AVANTAGE = 0.1, PLEIN = 0.9, DOUTE = 0.2;
+const PART_UTILE = 0.6, AVANTAGE = 0.1, PLEIN = 0.9, REMPLI = 0.98, DOUTE = 0.2; // cadre entier, puis rang plein ; au-delà de 100 %, il brille
 // Le vieillissement : le nombre de mois pour perdre la moitié de son poids, réglé par axe (« vie » dans AXES0), ou par épreuve.
 // L'endurance se perd plus vite que la force ; les longues séries plus vite que la force maximale.
 const VIES = [[3, '3 mois'], [4, '4 mois'], [6, '6 mois'], [9, '9 mois'], [12, '1 an'], [18, '1 an et demi']];

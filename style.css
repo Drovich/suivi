@@ -232,3 +232,9 @@ header{position:sticky;top:0;padding-top:calc(10px + env(safe-area-inset-top));z
 svg.defs{position:absolute;width:0;height:0}
 body.bilan #records { display: none; }
 .msous { margin: 10px 0 0; color: var(--mut); font-size: 13px; }
+/* Confiance au-delà de 100 % : le rang brille. */
+.eclat{animation:eclat 2.4s ease-in-out infinite}
+.sceau.eclat{overflow:visible}.sceau .etoile{fill:var(--fg);stroke:none;animation:scintille 2.4s ease-in-out infinite}
+@keyframes eclat{0%,100%{filter:drop-shadow(0 0 2px var(--r))}50%{filter:drop-shadow(0 0 9px var(--r))}}
+@keyframes scintille{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.eclat,.sceau .etoile{animation:none}.eclat{filter:drop-shadow(0 0 5px var(--r))}}
