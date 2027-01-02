@@ -153,7 +153,7 @@ function heavyText(friday) {
 }
 const VERS_PROG = '<button type="button" class="ghost wide" data-versprog>Modifier mon programme</button>';
 function renderWeek() {
-  const w = weekInfo(today()), bw = data.settings.bw;
+  const w = weekInfo(today()), bw = poidsLe();
   const end = parse(w.wk); end.setDate(end.getDate() + 6);
   const inWeek = live().filter(e => e.date >= w.wk && e.date <= iso(end));
   const vol = inWeek.filter(e => e.type === 'tractions' && e.kind === 'volume');
@@ -842,7 +842,7 @@ function fillSettings() {
   if (document.activeElement && (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) && ($('tab-set').contains(document.activeElement) || $('tab-prog').contains(document.activeElement))) return;
   const c = cfg() || {};
   $('owner').value = c.owner || ''; $('repo').value = c.repo || 'suivi-data'; $('token').value = c.token || '';
-  $('start').value = data.settings.start; $('bw').value = data.settings.bw; $('offset').value = data.settings.offset;
+  $('start').value = data.settings.start; $('bw').value = poidsLe(); $('offset').value = data.settings.offset;
 }
 $('connect').onclick = () => {
   localStorage.setItem(CFG, JSON.stringify({ owner: $('owner').value.trim(), repo: $('repo').value.trim(), token: $('token').value.trim() }));
@@ -850,6 +850,7 @@ $('connect').onclick = () => {
 };
 for (const id of ['start', 'bw', 'offset']) $(id).onchange = () => {
   if ($(id).value === '') return;
+  if (id === 'bw') peser(today(), Number($('bw').value)); // une pesée d'aujourd'hui
   data.settings = { ...data.settings, [id]: id === 'start' ? $(id).value : Number($(id).value), updatedAt: Date.now() };
   persist(); render(); prefill(); sync();
 };
@@ -897,7 +898,7 @@ function show(tab) {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   render();
   if (tab === 'lib') renderLib();
-  if (tab === 'prog') renderProg();
+  if (tab === 'prog') { renderProg(); fillSettings(); }
   if (tab === 'set') $('ecran').textContent = `Écran : ${screen.width} × ${screen.height}, page : ${innerWidth} × ${innerHeight}, zoom : ${comma(Math.round((window.visualViewport?.scale || 1) * 100) / 100)}. ${depasse.size ? 'Dépasse à droite : ' + [...depasse].join(', ') : 'Rien ne dépasse.'}`;
   scrollTo(0, 0);
 }

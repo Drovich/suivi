@@ -53,7 +53,7 @@ let big=false,rawReads=0;
  // gros fichier : le contenu est demandé à part
  big=true;await at('2027-01-15T19:00:00');await tab('add');await q.click('[data-type=reveil]');await q.fill('#arm','2');await q.click('#save');await q.waitForTimeout(800);assert((await txt('#sync')).startsWith('synchronisé'),await txt('#sync'));assert(rawReads>0);assert(Object.values(JSON.parse(remote).entries).some(e=>e.arm===2));
  // mesures et courbes
- big=false;await at('2027-02-01T09:00:00');await q.reload();await tab('log');assert(!(await txt('#chart')).includes('Grand écart'));assert(await q.locator('#measurebox').isHidden());
+ big=false;await at('2027-02-01T09:00:00');await q.reload();await tab('log');assert(!(await txt('#chart')).includes('Grand écart'));assert(!(await txt('#measurebox')).includes('Grand écart'));
  let m=0;for(const id of ['splitf','splitl','splitr']){await at(`2027-02-01T09:0${++m}:00`);await tab('prog');await q.click(`[data-conf=metric][data-id=${id}]`);await q.check('[data-c=on]');await q.click('[data-act=save]');}
  await tab('log');let c=await txt('#chart');assert(c.includes('au réveil')&&c.includes('Grand écart facial')&&c.includes('Pas encore de données'),c);
  await q.click('#measurebox summary');await q.click('[data-measure]');assert((await txt('#mmsg')).includes('au moins une'));

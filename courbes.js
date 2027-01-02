@@ -2,6 +2,7 @@
 /* ---------- mesures : ce qu'on relève de temps en temps ---------- */
 const SPLIT_HELP = 'Hauteur du bassin au-dessus du sol, après le même échauffement, sans forcer. Une fois par mois suffit.';
 const METRICS0 = {
+  poids: { id: 'poids', name: 'Poids de corps', unit: 'kg' },
   splitf: { id: 'splitf', name: 'Grand écart facial', unit: 'cm du sol', better: 'low', help: SPLIT_HELP, off: true },
   splitl: { id: 'splitl', name: 'Grand écart, jambe gauche devant', unit: 'cm du sol', better: 'low', help: SPLIT_HELP, off: true },
   splitr: { id: 'splitr', name: 'Grand écart, jambe droite devant', unit: 'cm du sol', better: 'low', help: SPLIT_HELP, off: true },
@@ -10,6 +11,18 @@ const metricDef = id => ({ ...METRICS0[id], ...custom('metrics', id) });
 const metricIds = () => allIds('metrics', METRICS0);
 const activeMetrics = () => metricIds().map(metricDef).filter(m => !m.off);
 const values = id => Object.values(data.lib.values).filter(v => !v.deleted && v.metric === id).sort((a, b) => a.date.localeCompare(b.date));
+// Les pesées : entre deux, le poids évolue en ligne droite. Avant la première et après la dernière, il ne bouge pas. Sans pesée, le poids des réglages.
+function poidsLe(date = today()) {
+  const list = values('poids'), i = list.findIndex(v => v.date > date);
+  if (!list.length) return data.settings.bw;
+  if (i < 1) return (i ? list.at(-1) : list[0]).value;
+  const a = list[i - 1], b = list[i];
+  return Math.round((a.value + (b.value - a.value) * days(a.date, date) / days(a.date, b.date)) * 10) / 10;
+}
+function peser(date, value) {
+  const id = `poids|${date}`;
+  data.lib.values[id] = { id, metric: 'poids', date, value, updatedAt: Date.now() };
+}
 const comma = v => String(Math.round(v * 10) / 10).replace('.', ',');
 
 let measureOpen = false;

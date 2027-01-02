@@ -68,13 +68,13 @@ function percent(load, max, body) {
 }
 function exPercent(cat, name, load, date) {
   const m = exCols(cat, name).load && maxAt(maxList(cat, name), date);
-  return m ? percent(load, m.value, (CORPS[name] || 0) * data.settings.bw) : null;
+  return m ? percent(load, m.value, (CORPS[name] || 0) * poidsLe()) : null;
 }
 // Tractions : le test max de la même prise.
 function pullPercent(grip, load, date) {
   const tests = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.grip === grip && e.load != null).map(e => ({ date: e.date, value: e.load })).reverse();
   const m = maxAt(tests, date);
-  return m ? percent(load, m.value, data.settings.bw) : null;
+  return m ? percent(load, m.value, poidsLe()) : null;
 }
 const pctText = p => p == null ? '' : ` (${p} % du max)`;
 function maxText(cat, name) {

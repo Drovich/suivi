@@ -2,7 +2,7 @@
 /* ---------- mon profil : la toile, les épreuves et leurs seuils ---------- */
 let fiche = null; // formulaire ouvert : une épreuve ou un axe
 const epOpen = new Set(), saisies = {}; // épreuves dépliées, perfs commencées
-const gens = (t, pese) => (versus() === 'f' ? 'des femmes' : 'des hommes') + (trancheAge() ? ' ' + AGES[trancheAge()][2] : '') + (pese ? (trancheAge() ? ', ' : ' ') + 'de ' + classeTxt() : '') + (t?.tous ? '' : ' qui s’entraînent');
+const gens = (t, pese) => (versus() === 'f' ? 'des femmes' : 'des hommes') + (trancheAge() ? ' ' + AGES[trancheAge()][2] : '') + (pese ? (trancheAge() ? ', ' : ' ') + `d’environ ${plain(poidsLe())} kg` : '') + (t?.tous ? '' : ' qui s’entraînent');
 // Le rang en un mot.
 const enMot = c => etage(c) ? NIVEAUX[etage(c) - 1] : 'débutant', EnMot = c => enMot(c)[0].toUpperCase() + enMot(c).slice(1);
 // Sous 20 % de confiance, la lettre pâlit et porte un « ? ».
@@ -73,10 +73,19 @@ function drawBadge(b) {
   el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < REMPLI ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '') + eclat(b.conf);
   el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c) + (b.conf < DOUTE ? ' à confirmer' : '')));
 }
+// Se peser : la dernière pesée, une nouvelle avec sa date, et les précédentes.
+function peseeHtml() {
+  const list = values('poids').reverse(), last = list.find(v => v.date <= today());
+  return `<form class="pesee" autocomplete="off"><b>Mon poids : ${plain(poidsLe())} kg</b> <span class="mut">${last ? `pesé le ${esc(longDate(last.date))}` : 'jamais pesé'}</span>
+    <div class="row"><label>Poids (kg) <input name="kg" type="number" step="0.1" min="30" max="250" inputmode="decimal" required></label><label>Date <input name="date" type="date" max="${today()}" value="${today()}" required></label></div>
+    <button class="wide">Enregistrer la pesée</button>
+    ${list.slice(0, 5).map(v => `<div class="line"><span>${esc(longDate(v.date))}</span><span>${plain(v.value)} kg <button type="button" class="ghost small" data-rmpesee="${esc(v.id)}" aria-label="Supprimer cette pesée">✕</button></span></div>`).join('')}
+    <p class="hint">Chaque perf est comparée au poids que tu faisais ce jour-là, estimé en ligne droite entre deux pesées. Tu peux ajouter d’anciennes pesées. Les seuils suivent ton poids sans à-coup. La courbe est dans Suivi, « Choisir les courbes ».</p></form>`;
+}
 const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><select data-bareme="who" aria-label="Hommes ou femmes">${options([['h', 'Hommes'], ['f', 'Femmes']], versus())}</select><select data-bareme="age" aria-label="Tranche d’âge">${options(AGES, AGES[trancheAge()][0])}</select></div>
-  <div class="chips petits categorie" role="group" aria-label="Poids"><button type="button" data-categorie="" class="${maCategorie ? '' : 'on'}" aria-pressed="${!maCategorie}">Absolu</button><button type="button" data-categorie="1" class="${maCategorie ? 'on' : ''}" aria-pressed="${maCategorie}">Ma catégorie : ${classeTxt()}</button></div>
+  <div class="chips petits categorie" role="group" aria-label="Poids"><button type="button" data-categorie="" class="${maCategorie ? '' : 'on'}" aria-pressed="${!maCategorie}">Absolu</button><button type="button" data-categorie="1" class="${maCategorie ? 'on' : ''}" aria-pressed="${maCategorie}">Ma catégorie : autour de ${plain(Math.round(poidsLe()))} kg</button></div>
   ${maCategorie ? `<div class="card"><div class="mut">Axes où le poids change les seuils</div><div class="checks">${axesPoids().map(a => `<label><input type="checkbox" data-poids="${esc(a)}" ${poidsActif(a) ? 'checked' : ''}> ${esc(axeDef(a).name)}${experimental(a) ? ' <span class="warn">expérimental</span>' : ''}</label>`).join('')}</div>
-    <p class="hint">Les autres axes gardent le même barème à tout poids. Ton poids (${plain(data.settings.bw)} kg) se change dans les réglages. Chaque nouvelle perf garde celui du jour.</p></div>` : ''}`;
+    <p class="hint">Les autres axes gardent le même barème à tout poids.</p>${peseeHtml()}</div>` : ''}`;
 function profilHtml(b) {
   const low = b.axes.filter(x => !x.a.apart && x.list.length).sort((x, y) => x.conf - y.conf)[0], nom = x => esc((x.a.short || x.a.name).toLowerCase());
   const empty = b.axes.filter(x => !x.a.apart && x.list.length && x.c == null);
@@ -90,7 +99,7 @@ function profilHtml(b) {
     ${evolutionHtml(b)}
     ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < REMPLI ? 'prov' : '')}</div>
       <div class="mut">${x.c == null ? (x.list.some(y => y.record != null) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${EnMot(x.c)}, comparé à ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null, x.list.some(y => pese(y.t)))} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
-      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${record == null ? '' : barre(record)}<small>${esc(suite(t, best.value, best.kg))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
+      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${record == null ? '' : barre(record)}<small>${esc(suite(t, best.value, poidsLe(best.date)))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
       <button type="button" class="ghost small gerer" data-axe="${esc(x.a.id)}">Gérer les épreuves</button></div>`).join('')}`;
 }
 
@@ -114,11 +123,11 @@ function baremeHtml(t, c, kg) {
 function epreuveHtml({ t, best, c, f, record }) {
   const tip = indice(t), list = perfsDe(t), top = best && list.find(p => p.value === best.value && p.date === best.date);
   return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b>${coefDe(t) !== 1 ? `<span class="mut"> ×${plain(coefDe(t))}</span>` : ''}<span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c, f)}</span></summary><div class="info">
-    ${best ? `<div>${record == null ? `Pas de rang : trop peu de gens y arrivent pour départager les autres. Cette perf ne compte pas dans la moyenne. Il te faut ${esc(suite(t, best.value, best.kg))}` : `${EnMot(record)}, comparé à ${gens(t, pese(t))} : ${esc(suite(t, best.value, best.kg))}`}.</div>${record == null ? '' : barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
+    ${best ? `<div>${record == null ? `Pas de rang : trop peu de gens y arrivent pour départager les autres. Cette perf ne compte pas dans la moyenne. Il te faut ${esc(suite(t, best.value, poidsLe(best.date)))}` : `${EnMot(record)}, comparé à ${gens(t, pese(t))} : ${esc(suite(t, best.value, poidsLe(best.date)))}`}.</div>${record == null ? '' : barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
-    ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}${p.kg && p.kg !== data.settings.bw ? ` · à ${plain(p.kg)} kg` : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
-    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}, ${AGES[trancheAge()][1].toLowerCase()}${pese(t) ? ', ' + classeTxt(best?.kg) : ''}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record, best?.kg)}
+    ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}${pese(t) && poidsLe(p.date) !== poidsLe() ? ` · tu pesais ${plain(poidsLe(p.date))} kg` : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
+    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}, ${AGES[trancheAge()][1].toLowerCase()}${pese(t) ? `, autour de ${plain(best ? poidsLe(best.date) : poidsLe())} kg` : ''}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record, best ? poidsLe(best.date) : undefined)}
     ${t.deduit === versus() ? '<div class="hint">Seuils femmes déduits de tes changements côté hommes.</div>' : ''}
     ${t.src || trancheAge() ? `<div class="hint">${esc(t.src || '')}${trancheAge() ? ' Seuils des moins de 40 ans, adaptés à cette tranche d’âge.' : ''}</div>` : ''}
     ${pese(t) ? `<div class="hint">Seuils adaptés à ta catégorie de poids${SUR.includes(t.id) ? '' : ' <b>(expérimental)</b>'}.</div>` : ''}
@@ -136,7 +145,7 @@ function drawEpreuves(b = bilan()) {
 function drawProfil() {
   const b = bilan(), at = document.activeElement;
   drawBadge(maCategorie ? enAbsolu(bilan) : b); // en haut, toujours l'absolu
-  if (!$('tab-profil').hidden) $('profil').innerHTML = profilHtml(b);
+  if (!$('tab-profil').hidden && !at?.closest('.pesee')) $('profil').innerHTML = profilHtml(b);
   if (!$('tab-epreuves').hidden && !($('epreuves').contains(at) && ['INPUT', 'SELECT'].includes(at.tagName))) drawEpreuves(b);
 }
 function voirEpreuve(id) {
@@ -297,7 +306,7 @@ for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev =>
   else if (d.axe !== undefined) ouvrirAxe(d.axe);
   else if (d.compter) {
     const tip = indice(epreuveDef(d.compter)), id = newId();
-    if (tip) { data.lib.perfs[id] = { id, test: d.compter, date: tip.date, value: tip.value, kg: data.settings.bw, updatedAt: now }; enregistrer(); }
+    if (tip) { data.lib.perfs[id] = { id, test: d.compter, date: tip.date, value: tip.value, updatedAt: now }; enregistrer(); }
   } else if (d.rmperf) {
     if (b.textContent === '✕') { b.textContent = 'Sûr ?'; return; }
     data.lib.perfs[d.rmperf] = { ...data.lib.perfs[d.rmperf], deleted: true, updatedAt: now }; enregistrer();
@@ -351,16 +360,33 @@ $('epreuves').addEventListener('change', ev => {
   if (x === 'unit' || x === 'auto') drawEpreuves();
 });
 $('epreuves').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? epOpen.add(k) : epOpen.delete(k); }, true);
+for (const box of ['profil', 'epreuves']) $(box).addEventListener('submit', ev => {
+  if (!ev.target.matches('.pesee')) return;
+  ev.preventDefault();
+  const { kg, date } = Object.fromEntries(new FormData(ev.target));
+  peser(date, Number(kg));
+  document.activeElement?.blur();
+  enregistrer();
+});
+for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev => {
+  const b = ev.target.closest('[data-rmpesee]');
+  if (!b) return;
+  if (b.textContent === '✕') return void (b.textContent = 'Sûr ?');
+  data.lib.values[b.dataset.rmpesee] = { ...data.lib.values[b.dataset.rmpesee], deleted: true, updatedAt: Date.now() };
+  b.blur();
+  enregistrer();
+});
 $('epreuves').addEventListener('submit', ev => {
+  if (ev.target.matches('.pesee')) return;
   ev.preventDefault();
   const form = ev.target, t = epreuveDef(form.dataset.test), f = Object.fromEntries(new FormData(form)), n = k => f[k] === '' || f[k] == null ? null : Number(f[k]);
   const fail = text => { form.querySelector('[data-msg]').textContent = text; };
   const timed = TEMPS.includes(t.unit), r = n('r') ?? 1, w = timed ? (n('h') || 0) * 3600 + (n('min') || 0) * 60 + (n('sec') || 0) : n('v');
   if (w == null || (!['lest', 'reps', 'nombre'].includes(t.unit) && !(w > 0))) return fail(timed ? 'Indique un temps.' : 'Indique une valeur supérieure à 0.');
-  const id = newId(), value = ['kg', 'lest'].includes(t.unit) ? maxEstime(t, w, r) : w;
+  const id = newId(), value = ['kg', 'lest'].includes(t.unit) ? maxEstime(t, w, r, f.date) : w;
   // Une perf d'athlète est le plus souvent une faute de frappe.
   if (cote(t, value) >= 6 && form.dataset.sur !== String(value)) { form.dataset.sur = value; return fail(`${montre(t, value)}, c’est un niveau d’athlète national. Vérifie, puis appuie encore sur « Ajouter » si c’est bien ça.`); }
-  data.lib.perfs[id] = { id, test: t.id, date: f.date, value, kg: data.settings.bw, ...(r > 1 ? { w, r } : {}), updatedAt: Date.now() };
+  data.lib.perfs[id] = { id, test: t.id, date: f.date, value, ...(r > 1 ? { w, r } : {}), updatedAt: Date.now() };
   delete saisies[t.id]; epOpen.add(t.id);
   document.activeElement?.blur(); // ferme le clavier, et laisse la liste se redessiner
   enregistrer();
