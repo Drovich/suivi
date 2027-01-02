@@ -96,11 +96,11 @@ async function sync() {
 }
 
 /* ---------- activités et douleurs suivies, modifiables dans l'onglet Programme ---------- */
-const ZONES0 = { arm: ['Avant-bras', 'avant-bras'], elbow: ['Coude / biceps', 'coude'], wrist: ['Poignet', 'poignet'], fingers: ['Doigts', 'doigts'], shoulder: ['Épaule', 'épaule'], hip: ['Hanche / adducteurs', 'hanche'] };
+const ZONES0 = { arm: ['Avant-bras', 'avant-bras'], elbow: ['Coude / biceps', 'coude'], wrist: ['Poignet', 'poignet'], fingers: ['Doigts', 'doigts'], shoulder: ['Épaule', 'épaule'], hip: ['Hanche / adducteurs', 'hanche'], knee: ['Genou', 'genou'] };
 const FIELDS = { duration: 'Durée', effort: 'Intensité', distance: 'Distance', reps: 'Séries × répétitions', exercises: 'Exercices et séances types' };
 // « fixed » : formulaire propre à l'activité, on ne change pas ses champs.
 const TYPE_DEFS = {
-  tractions: { name: 'Tractions', fixed: true, fields: [], zones: ['arm', 'elbow'] },
+  tractions: { name: 'Tractions', fixed: true, fields: [], zones: ['arm', 'elbow', 'fingers'] },
   pompes: { name: 'Pompes', fixed: true, fields: [], zones: ['arm', 'elbow', 'wrist'] },
   reveil: { name: 'Réveil', fixed: true, fields: [], zones: ['arm', 'elbow', 'wrist'] },
   bras: { name: 'Bras de fer', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow'] },
@@ -264,7 +264,7 @@ function draftForm() {
       <label>Secondes par répétition <input type="number" min="0" step="any" inputmode="decimal" data-d="tempo" value="${esc(d.tempo)}"></label>
       <label>Repos entre séries, en secondes (facultatif) <input type="number" min="0" inputmode="numeric" data-d="rest" value="${esc(d.rest)}"></label>
       ${d.cols.load ? `<label>Max mesuré, en kg${CORPS[d.name] ? ' ajoutés à ton poids' : ''} (facultatif) <input type="number" step="any" inputmode="decimal" data-d="max" value="${esc(d.max)}"></label><p class="hint">Le plus lourd que tu fais une fois proprement. Tes séances afficheront alors le % de ce max.</p>` : ''}
-      <p><b>${d.cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés'}</b><br><span class="hint">Un appui : principal. Deux : secondaire (compte à moitié).</span></p>${muscleChips(d.muscles)}${d.cat === 'etirements' ? `<details class="travail" ${Object.keys(d.travail).length ? 'open' : ''}><summary><b>Muscles qui travaillent aussi</b></summary><p class="hint">Pour un étirement actif, comme les fentes. Compté dans « Sous tension ».</p>${muscleChips(d.travail, 'travail')}</details>` : ''}
+      <p><b>${d.cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés'}</b><br><span class="hint">Un appui : principal. Deux : secondaire (compte à moitié).</span></p>${muscleChips(d.muscles)}${d.cat === 'etirements' ? `<details class="travail" ${Object.keys(d.travail).length ? 'open' : ''}><summary><b>Muscles qui travaillent aussi</b></summary><p class="hint">Pour un étirement actif, comme les fentes. Compté dans « Sous tension ».</p>${muscleChips(d.travail, 'travail')}</details>` : ''}${zonesFicheHtml(d)}
       <label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
       <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
@@ -280,7 +280,7 @@ function draftForm() {
     ${d.key != null && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
 }
 const exoDraft = (cat, key) => ({ video: '', desc: '', tips: '', ...(key ? exInfo(cat, key) : {}), t: 'exo', cat, key, name: key || '',
-  cols: { ...exCols(cat, key || '') }, tempo: tempoOf(cat, key || ''), rest: restOf(cat, key || ''), muscles: { ...musclesOf(cat, key || '') }, travail: { ...travailOf(cat, key || '') }, max: key ? maxList(cat, key).pop()?.value : undefined });
+  cols: { ...exCols(cat, key || '') }, tempo: tempoOf(cat, key || ''), rest: restOf(cat, key || ''), muscles: { ...musclesOf(cat, key || '') }, travail: { ...travailOf(cat, key || '') }, zones: key ? saved('exercises', cat, key)?.zones : undefined, max: key ? maxList(cat, key).pop()?.value : undefined });
 function closeDraft(added) {
   const back = draft.back && draft.cat === type, { part } = draft;
   draft = null;
@@ -298,7 +298,7 @@ function saveDraft() {
   if (d.key != null && d.key !== name) data.lib[part][libKey(d.cat, d.key)] = { cat: d.cat, name: d.key, deleted: true, updatedAt: now };
   data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
     ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
-    : { cat: d.cat, name, cols: { ...d.cols }, muscles: d.muscles, travail: d.cat === 'etirements' ? d.travail : undefined, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
+    : { cat: d.cat, name, cols: { ...d.cols }, muscles: d.muscles, travail: d.cat === 'etirements' ? d.travail : undefined, zones: d.zones ?? undefined, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
   if (d.t === 'exo') saveMax(d.cat, name, d.key, d.max);
   persist(); closeDraft(d.t === 'exo' ? name : null); render(); sync();
 }
@@ -411,6 +411,7 @@ function drawTension() {
 const numberFields = (m, i, cat, live) => { const c = exCols(cat, m.name); return [c.sets && ['sets', 'Séries'], c.count && ['reps', c.count === 's' ? 'Secondes' : 'Reps'], c.load && ['load', 'Kg'], live && c.count === 'reps' && ['p', 's/rép.'], live && c.sets && c.run !== false && ['q', 'Repos s']].filter(Boolean).map(([f, l]) => `<label>${l} <input type="number" min="0" step="any" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(f === 'p' ? m.p ?? tempoOf(cat, m.name) : m[f])}"></label>`).join('')
   + `<button type="button" class="ghost" data-rm="${i}" aria-label="Retirer">✕</button>`; };
 function drawMoves() {
+  if (moves.kind === type) drawZones();
   queueMicrotask(drawTension); // une fois la liste à jour
   $('exlist').innerHTML = moves.map((m, i) => `<div class="ex">
     <details data-info="${esc(m.name)}" ${openInfo.has(m.name) ? 'open' : ''}><summary><b>${esc(m.name)}</b><span class="how">Comment faire</span></summary><div class="info">${infoHtml(moves.kind, m.name)}</div></details>${editing ? '' : miseHtml(moves.kind, m.name)}
@@ -451,16 +452,22 @@ function setScale(id, v) {
   showScale(id);
 }
 const scaleValue = el => el.dataset.unset === '1' ? null : Number(el.value);
-// Les curseurs de l'activité choisie ; les valeurs déjà placées sont gardées d'une activité à l'autre.
+// Les curseurs de la séance (douleurs.js dit lesquels) ; les valeurs déjà placées sont gardées d'une activité à l'autre.
+let zonesPour = '';
 function drawZones(extra = []) {
-  const kept = {};
+  const kept = {}, pour = type + '|' + (editing || ''), same = pour === zonesPour;
   for (const el of $('zones').querySelectorAll('input')) kept[el.id] = scaleValue(el);
-  const list = [...new Set([...typeDef(type).zones, ...extra])];
+  if (!same) { zonesPlus.clear(); zonesPour = pour; }
+  // Un curseur déjà placé reste, même si l'exercice est retiré.
+  const places = same ? Object.keys(kept).filter(z => kept[z] > 0) : [], list = [...new Set([...zonesSeance(type, $('moves').hidden ? [] : moves), ...(editing ? [] : zonesHabituelles(type)), ...zonesPlus, ...places, ...extra])];
+  if (same && list.length && list.join() === Object.keys(kept).join()) return drawZonePlus();
+  const avant = editing ? data.entries[editing] : null;
   $('zones').innerHTML = list.map(id => `<div class="scale">
     <label for="${esc(id)}">${esc(zoneName(id) + (id === 'arm' ? (type === 'reveil' ? ' au réveil' : ' à la fin') : ''))} <output id="${esc(id)}-out" for="${esc(id)}"></output></label>
     <div class="slide"><input type="range" id="${esc(id)}" min="0" max="10" step="0.1" value="0"></div>
     <div class="ends"><span>Aucune douleur</span><span>Pire imaginable</span></div></div>`).join('');
-  for (const id of list) setScale(id, id in kept ? kept[id] : id === 'arm' ? null : 0);
+  for (const id of list) setScale(id, id in kept ? kept[id] : avant?.[id] ?? (id === 'arm' ? null : 0));
+  drawZonePlus();
 }
 // Au doigt, la case ne reçoit pas le toucher (style.css) : on attend de savoir si le geste est horizontal, vertical ou un simple appui.
 let slide = null, scrolled = 0;
@@ -618,7 +625,7 @@ function reset(keepBlank) {
   delete $('sets').dataset.done;
   $('form').reset();
   for (const id of ['duration', 'psets', 'preps']) $(id).dataset.auto = '';
-  $('zones').innerHTML = '';
+  $('zones').innerHTML = ''; zonesPlus.clear(); plusOuvert = false;
   moves = [];
   $('date').value = today();
   $('cancel').hidden = true;
@@ -640,7 +647,11 @@ function collect(id, before, full, series) {
   const e = { ...old, id, type, date: $('date').value, createdAt: old.createdAt ?? Date.now(), updatedAt: Date.now(), note: $('note').value.trim() };
   delete e.deleted;
   if (full) delete e.open; else e.open = true;
-  if (full) for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
+  if (full) {
+    for (const el of $('zones').querySelectorAll('input')) e[el.id] = scaleValue(el);
+    const plus = [...$('zones').querySelectorAll('input')].map(el => el.id).filter(z => !zonesSeance(type, $('moves').hidden ? [] : moves).includes(z));
+    if (plus.length) e.zplus = plus; else delete e.zplus;
+  }
   if (type === 'tractions') {
     const test = $('kind').value === 'test';
     Object.assign(e, { kind: $('kind').value, grip: $('grip').value, load: num('load'), sets: test ? 1 : num('sets'), reps: test ? 1 : num('reps') });

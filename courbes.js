@@ -78,7 +78,7 @@ function goalPoints(g) {
 }
 function curves() {
   const out = [], add = (key, group, name, rest) => out.push({ key, group, name, ...rest });
-  if (shown('reveil')) for (const z of typeDef('reveil').zones) add('wake:' + z, 'Douleurs au réveil', `${zoneName(z)} au réveil`, { pain: true, points: () => painPoints(z, true) });
+  if (shown('reveil')) for (const z of zoneKeys().filter(z => typeDef('reveil').zones.includes(z) || live().some(e => e.type === 'reveil' && e[z] != null))) add('wake:' + z, 'Douleurs au réveil', `${zoneName(z)} au réveil`, { pain: true, points: () => painPoints(z, true) });
   for (const z of zoneKeys()) add('pain:' + z, 'Douleurs, maximum du jour', `${zoneName(z)} (max du jour)`, { pain: true, points: () => painPoints(z, false) });
   for (const m of activeMetrics()) add('metric:' + m.id, 'Mesures', m.name, { unit: m.unit, better: m.better, points: () => values(m.id).map(v => [v.date, v.value]) });
   for (const g of activeGoals()) for (const x of subGoals(g)) add('goal:' + g.id + (x.ex ? `:${x.ex}:${x.unit}` : ''), 'Objectifs (fait et visé)', x.ex ? `${g.name} : ${x.ex} (${EX_WORDS[x.unit]})` : `${g.name}, objectif`, { unit: x.unit === 'min' ? 'min' : x.ex ? EX_WORDS[x.unit] : '', zero: true, both: () => goalPoints(x) });

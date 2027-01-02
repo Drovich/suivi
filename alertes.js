@@ -7,7 +7,7 @@ const NIVEAU = ['', 'À surveiller', 'Allège', 'Évite'];
 // Ce que chaque muscle qui travaille fait subir aux zones notées. 1 : directement, 0,5 : un peu.
 const CONTRAINTE = { doigts: { fingers: 1, arm: 1 }, flechP: { arm: 1, elbow: 1, wrist: 1 }, extens: { arm: 1, elbow: 1, wrist: 0.5 }, pronat: { arm: 1, elbow: 1, wrist: 0.5 }, supin: { arm: 1, elbow: 1, wrist: 0.5 },
   deviat: { wrist: 1, arm: 1 }, biceps: { elbow: 1 }, triceps: { elbow: 0.5 }, epaules: { shoulder: 1 }, coiffe: { shoulder: 1 }, pecs: { shoulder: 0.5 }, dorsaux: { shoulder: 0.5 },
-  adduct: { hip: 1 }, flechH: { hip: 1 }, fessiers: { hip: 0.5 }, ischios: { hip: 0.5 } };
+  adduct: { hip: 1 }, flechH: { hip: 1 }, fessiers: { hip: 0.5 }, ischios: { hip: 0.5 }, quadri: { knee: 1 } };
 const EN_PLUS = { Pompes: { wrist: 1 }, Tractions: { elbow: 1 }, Bloc: { elbow: 1, wrist: 0.5, shoulder: 0.5 }, 'Bras de fer': { elbow: 1, wrist: 1, shoulder: 0.5 } };
 // Exercices légers, souvent faits pour prévenir : un cran de mise en garde en moins, comme les étirements.
 const DOUX = ['Élastique rising', 'Élastique pronation haute', 'Élastique pronation moyenne', 'Élastique pronation basse', 'Extension du poignet', 'Ouverture des doigts', 'Rotation externe épaule', 'Abrahangs (10 s)', 'Face pull', 'Élévations en Y'];
@@ -35,9 +35,14 @@ function etatZone(z, day = today()) {
   if (c && a.age <= 3 && a.m > b.m && b.m > c.m && a.m - c.m >= 1 && a.m >= 1.5) { n = Math.max(n, a.m >= 2.5 ? 2 : 1); why = `en hausse sur 3 réveils, ${plain(c.m)} puis ${plain(b.m)} puis ${plain(a.m)}`; }
   return n ? { n, why } : none;
 }
+function chargeZones(name, ...jeux) {
+  const out = { ...EN_PLUS[name] };
+  for (const muscles of jeux) for (const k in muscles) for (const z in CONTRAINTE[k] || {}) out[z] = Math.max(out[z] || 0, muscles[k] * CONTRAINTE[k][z]);
+  return out;
+}
 function zonesDe(cat, name) {
-  const out = { ...EN_PLUS[name] }, muscles = musclesOf(cat, name);
-  for (const k in muscles) for (const z in CONTRAINTE[k] || {}) out[z] = Math.max(out[z] || 0, muscles[k] * CONTRAINTE[k][z]);
+  const out = chargeZones(name, musclesOf(cat, name), travailOf(cat, name));
+  for (const z of saved('exercises', cat, name)?.zones || []) out[z] = 1; // choisies dans la fiche
   return out;
 }
 // Mise en garde pour un exercice ou une activité : la zone la plus critique parmi celles qu'il charge.

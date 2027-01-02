@@ -5,7 +5,7 @@
 let matinOuvert = false, matinNote = null, matinVu = '';
 const reveilDu = date => live().find(e => e.type === 'reveil' && e.date === date);
 function drawMatin() {
-  const box = $('matin'), day = today(), zones = shown('reveil') ? typeDef('reveil').zones : [], deja = reveilDu(day);
+  const box = $('matin'), day = today(), zones = shown('reveil') ? zonesReveil() : [], deja = reveilDu(day);
   if (matinNote && !(deja?.id === matinNote)) matinNote = null;
   const ici = !$('tab-add').hidden || !$('tab-week').hidden;
   box.hidden = !ici || !zones.length || !!editing || (type === 'reveil' && !$('tab-add').hidden) || (!!deja && !matinNote);
@@ -33,7 +33,7 @@ $('matin').addEventListener('click', ev => {
   if (k === 'annuler') data.entries[matinNote] = { ...data.entries[matinNote], deleted: true, updatedAt: now };
   else {
     const id = newId(), e = { id, type: 'reveil', date: today(), createdAt: now, updatedAt: now, note: '' };
-    for (const z of typeDef('reveil').zones) e[z] = k === 'noter' ? Number($('m-' + z).value) : 0;
+    for (const z of zonesReveil()) e[z] = k === 'noter' ? Number($('m-' + z).value) : 0;
     data.entries[id] = e; matinNote = id;
   }
   matinOuvert = false; persist(); render(); sync();

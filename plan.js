@@ -328,7 +328,7 @@ function confForm() {
     ? `<div class="checks"><label><input type="checkbox" data-c="show" ${c.show ? 'checked' : ''}> Proposée dans Séance</label></div>
       ${c.key === 'tractions' || c.key === 'pompes' ? '<p class="hint">La masquer masque aussi son programme.</p>' : ''}
       ${TYPE_DEFS[c.key]?.fixed ? '' : `<h2>Ce qu’on note</h2>${checks('fields', Object.entries(FIELDS), c.fields)}`}
-      <h2>Douleurs suivies</h2>${checks('zones', zoneIds().map(z => [z, zoneName(z)]), c.zones)}`
+      <h2>Douleurs suivies</h2>${SELON_EXOS.includes(c.key) ? '<p class="hint">Ici, elles suivent les exercices choisis. Cette liste sert quand aucun exercice n’est noté, ou qu’un exercice n’a pas de muscles.</p>' : ''}${checks('zones', zoneIds().map(z => [z, zoneName(z)]), c.zones)}`
     : `<h2>Dans quelles activités ?</h2>${checks('types', typeIds().map(t => [t, typeName(t)]), c.types)}`;
   return `<h2>${c.key ? esc(isType ? typeName(c.key) : zoneName(c.key)) : isType ? 'Nouvelle activité' : 'Nouvelle douleur à suivre'}</h2>
     <label>Nom <input data-c="name" maxlength="40" value="${esc(c.name)}"></label>${body}
