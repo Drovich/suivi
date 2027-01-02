@@ -77,15 +77,18 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
    const b=mk([['km1',epreuveDef('km1').marks.h[3],0],['km5',epreuveDef('km5').marks.h[0],0]]);out.mean=ax(b).c;
    const two=mk([['km5',epreuveDef('km5').marks.h[0],0],['km1',epreuveDef('km1').marks.h[0],0],['km10',epreuveDef('km10').marks.h[0],0],['couche',epreuveDef('couche').marks.h[3],700]]);out.glob=two.c;
    data.lib.perfs=keep;return out;});
- assert.deepEqual(g.f,[1,.98,.78,.5,.14]);assert.deepEqual(g.vies,[[1,.78,.5,.14,0],[1,.98,.92,.78,.14,0]]);assert.deepEqual(g.conf,[.33,.67,1,1.05,1.1]);assert.equal(g.old,.23);
- assert.deepEqual(g.lvl,[4,4,3,4]);assert.deepEqual(g.vieux,[null,0,0]);assert(g.mean>2.5&&g.mean<2.8,'le bon rang pèse plus : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
+ assert.deepEqual(g.f,[1,.98,.78,.5,.14]);assert.deepEqual(g.vies,[[1,.78,.5,.14,0],[1,.98,.92,.78,.14,0]]);assert.deepEqual(g.conf,[.17,.5,1,1.05,1.1]);assert.equal(g.old,.23);
+ assert.deepEqual(g.lvl,[4,4,3,4]);assert.deepEqual(g.vieux,[null,0,0]);assert(g.mean>2&&g.mean<2.3,'le bon rang pèse plus, le 1 km deux fois moins : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
  const pipes=await q.evaluate(()=>[.1,.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')].concat(d.querySelector('.ask')?'?':[]);}));assert.deepEqual(pipes,[[2,true,'?'],[2,true],[2,true],[2,false],[3,false]]);
  // le trait continu suit la confiance, entier à 90 % ; le rang brille au-delà de 100 %
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
  // le vieillissement se règle par axe, et par épreuve
  await q.click('#epreuves [data-axe=endurance]');assert.equal(await q.inputValue('#epreuves [data-x=vie]'),'6');assert((await q.textContent('#vietxt')).includes('50 % à six mois, 6 % à un an')||(await q.textContent('#vietxt')).includes('50 % à six mois'));
- await q.selectOption('#epreuves [data-x=vie]','12');assert((await q.textContent('#vietxt')).includes('78 % à six mois, 50 % à un an, 14 % à deux ans. Plus rien après 3,5 ans'));await shot('p9');await q.click('#epreuves [data-act=save]');
+ // le poids de chaque épreuve dans son axe se règle ici ou dans sa fiche
+ const poidsDe=()=>q.evaluate(()=>epreuveIds().map(epreuveDef).filter(t=>t.axis==='endurance').map(t=>coefDe(t)));
+ assert.deepEqual(await poidsDe(),[.5,1,1.5,1,1]);await q.selectOption('#epreuves [aria-label="Poids de 5 km"]','2');await shot('p11');
+ await q.selectOption('#epreuves [data-x=vie]','12');assert((await q.textContent('#vietxt')).includes('78 % à six mois, 50 % à un an, 14 % à deux ans. Plus rien après 3,5 ans'));await shot('p9');await q.click('#epreuves [data-act=save]');assert.deepEqual(await poidsDe(),[.5,2,1.5,1,1]);
  assert.deepEqual(await q.evaluate(()=>[vieAxe('endurance'),vieDe(epreuveDef('km5')),vieAxe('force'),vieAxe('inconnu')]),[12,12,12,12]);
  await openEp('km5');await ep('km5').locator('[data-ep]:not([data-seuils])').click();assert.equal(await q.inputValue('#epreuves [data-x=vie]'),'');await q.selectOption('#epreuves [data-x=vie]','4');await q.click('#epreuves [data-act=save]');
  assert.deepEqual(await q.evaluate(()=>[vieDe(epreuveDef('km5')),vieDe(epreuveDef('km1'))]),[4,12]);assert.equal(await rank('km5'),'C');

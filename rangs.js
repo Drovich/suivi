@@ -36,18 +36,18 @@ const EPREUVES0 = {
   m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [14.9, 14.2, 13.7, 13.1, 11.6, 10.3], f: [17, 16.3, 15.7, 14.9, 13.1, 11.5] } },
   m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [32.3, 30.8, 29.5, 28, 24.3, 20.8], f: [37, 35.2, 33.7, 31.9, 27.6, 23.6] } },
   m400: { name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [79, 74.5, 71, 66.5, 56.5, 46.5], f: [92, 87, 83, 78, 66, 53] } },
-  km1: { name: '1 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [230, 207, 190, 173, 157, 143], f: [276, 247, 225, 205, 184, 167] } },
+  km1: { coef: 0.5, name: '1 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [230, 207, 190, 173, 157, 143], f: [276, 247, 225, 205, 184, 167] } },
   km5: { name: '5 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : environ le 1 000e mondial de l’année.', marks: { h: [1578, 1426, 1308, 1186, 1050, 840], f: [1908, 1720, 1572, 1418, 1242, 985] } },
-  km10: { name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : aligné sur celui du 5 km.', marks: { h: [3374, 3048, 2793, 2525, 2220, 1770], f: [3906, 3534, 3245, 2944, 2606, 2080] } },
+  km10: { coef: 1.5, name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : aligné sur celui du 5 km.', marks: { h: [3374, 3048, 2793, 2525, 2220, 1770], f: [3906, 3534, 3245, 2944, 2606, 2080] } },
   semi: { name: 'Semi-marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [7361, 6653, 6108, 5550, 4934, 3840], f: [8515, 7720, 7105, 6470, 5763, 4560] } },
   marathon: { name: 'Marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [15750, 14079, 12797, 11491, 10062, 8100], f: [18170, 16336, 14906, 13419, 11748, 9420] } },
-  tractions: { name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'tractions', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge.', marks: { h: [7, 11, 15, 22, 36, 50], f: [1, 4, 8, 13, 21, 35] } },
-  pompes: { name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], age: 'pompes', src: 'Strength Level (S : leur niveau « Élite »). Effet de l’âge : Arscorpus.', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
-  squats: { auto: 'muscu|Squat au poids du corps', name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'squats', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [23, 42, 64, 92, 170, 400], f: [12, 29, 47, 72, 145, 330] } },
+  tractions: { coef: 1.5, name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'tractions', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge.', marks: { h: [7, 11, 15, 22, 36, 50], f: [1, 4, 8, 13, 21, 35] } },
+  pompes: { coef: 1.5, name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], age: 'pompes', src: 'Strength Level (S : leur niveau « Élite »). Effet de l’âge : Arscorpus.', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
+  squats: { coef: 0.5, auto: 'muscu|Squat au poids du corps', name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'squats', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [23, 42, 64, 92, 170, 400], f: [12, 29, 47, 72, 145, 330] } },
   dips: { auto: 'muscu|Dips', age: 'dips', name: 'Dips', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [10, 17, 23, 31, 43, 75], f: [1, 7, 12, 18, 29, 57] } },
-  muscleup: { auto: 'muscu|Muscle-up', age: 'tractions', name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
+  muscleup: { coef: 1.5, auto: 'muscu|Muscle-up', age: 'tractions', name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
   pistol: { auto: 'muscu|Pistol squat', age: 'squats', name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Compte ta jambe la plus faible.', marks: { h: [4, 10, 15, 23, 35, 65], f: [2, 7, 11, 15, 24, 47] } },
-  gainage: { auto: 'muscu|Gainage sur les avant-bras', name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [4, 5], src: 'Étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.).', marks: { h: [79, 97, 122, 157, 310, 600], f: [48, 63, 84, 108, 225, 480] } },
+  gainage: { coef: 0.5, auto: 'muscu|Gainage sur les avant-bras', name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [4, 5], src: 'Étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.).', marks: { h: [79, 97, 122, 157, 310, 600], f: [48, 63, 84, 108, 225, 480] } },
 };
 for (const id in EPREUVES0) EPREUVES0[id].id = id;
 const axeDef = id => ({ ...AXES0[id], ...custom('axes', id) });
@@ -201,9 +201,11 @@ function niveau(t) {
 const poids = c => 1 + AVANTAGE * c;
 const moyenne = (list, w) => { const sum = list.reduce((n, x) => n + w(x), 0); return sum ? list.reduce((n, x) => n + x.c * w(x), 0) / sum : null; };
 // 60 % d'épreuves récentes suffisent ; au-delà, on gagne jusqu'à 10 % de plus.
+// Le poids d'une épreuve dans son axe : 1 par défaut.
+const coefDe = t => t?.coef || 1;
 function confiance(list) {
   if (!list.length) return 0;
-  const need = Math.max(1, PART_UTILE * list.length), x = list.reduce((n, y) => n + y.f, 0) / need;
+  const total = list.reduce((n, y) => n + coefDe(y.t), 0), need = Math.max(total / list.length, PART_UTILE * total), x = list.reduce((n, y) => n + y.f * coefDe(y.t), 0) / need;
   return x <= 1 ? x : 1 + 0.1 * Math.min(1, (x - 1) / (1 / PART_UTILE - 1));
 }
 // Le bilan : un axe est la moyenne de ses épreuves, pesée par leur fraîcheur ; le rang global celle des axes, pesée par leur confiance.
@@ -212,7 +214,7 @@ function bilan() {
   const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
     const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, record: best ? cote(t, best.value) : null, ...niveau(t) }; });
     const done = list.filter(x => x.f > 0);
-    return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c)), conf: confiance(list) };
+    return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c) * coefDe(x.t)), conf: confiance(list) };
   });
   const due = axes.filter(x => !x.a.apart && x.list.length), got = due.filter(x => x.c != null);
   return { axes, due: due.length, got: got.length, c: moyenne(got, x => Math.sqrt(x.conf) * poids(x.c)), conf: due.length ? due.reduce((n, x) => n + x.conf, 0) / due.length : 0 };

@@ -101,7 +101,7 @@ function baremeHtml(t, c) {
 }
 function epreuveHtml({ t, best, c, f, record }) {
   const tip = indice(t), list = perfsDe(t), top = best && list.find(p => p.value === best.value && p.date === best.date);
-  return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b><span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c, f)}</span></summary><div class="info">
+  return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b>${coefDe(t) !== 1 ? `<span class="mut"> ×${plain(coefDe(t))}</span>` : ''}<span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c, f)}</span></summary><div class="info">
     ${best ? `<div>Mieux que ${pourcent(partCote(record))} ${gens(t)}, ${esc(suite(t, best.value))}.</div>${barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
@@ -142,6 +142,7 @@ function casesDe(t, who) {
   const m = t.marks?.[who], guess = t.guess?.[who] || [];
   return TOUS.map(i => m && !guess.includes(i) ? brut(t.unit, m[i]) : '');
 }
+const COEFS = [['0.5', 'Peu (×0,5)'], ['1', 'Normal (×1)'], ['1.5', 'Plus (×1,5)'], ['2', 'Beaucoup (×2)']];
 function ouvrir(f) {
   fiche = { ...f, tab: f.tab || (auProfil() && $('tab-epreuves').hidden ? 'profil' : 'epreuves') };
   show('epreuves'); drawEpreuves();
@@ -149,12 +150,12 @@ function ouvrir(f) {
 // from : l'axe dont la fiche est à rouvrir ensuite.
 function ouvrirEpreuve(id, { axis, from, tab, seuils: aller } = {}) {
   const t = id ? epreuveDef(id) : { name: '', axis: axis || bilan().axes[0]?.a.id, unit: 'kg' };
-  ouvrir({ t: 'ep', key: id || null, name: t.name, axis: t.axis, unit: t.unit, auto: t.auto || '', on: !t.off, vie: String(t.vie || ''), who: versus(), ms: { h: casesDe(t, 'h'), f: casesDe(t, 'f') }, from, tab });
+  ouvrir({ t: 'ep', key: id || null, name: t.name, axis: t.axis, unit: t.unit, auto: t.auto || '', on: !t.off, coef: String(coefDe(t)), vie: String(t.vie || ''), who: versus(), ms: { h: casesDe(t, 'h'), f: casesDe(t, 'f') }, from, tab });
   if (aller) $('seuils').scrollIntoView({ block: 'start' });
 }
 function ouvrirAxe(id, tab) {
   const a = id ? axeDef(id) : { name: '' };
-  ouvrir({ t: 'axe', key: id || null, name: a.name, counts: !a.apart, on: !a.off, vie: String(vieAxe(id)), list: id ? epreuveIds().map(epreuveDef).filter(t => t.axis === id).map(t => ({ id: t.id, on: !t.off })) : [], tab });
+  ouvrir({ t: 'axe', key: id || null, name: a.name, counts: !a.apart, on: !a.off, vie: String(vieAxe(id)), list: id ? epreuveIds().map(epreuveDef).filter(t => t.axis === id).map(t => ({ id: t.id, on: !t.off, coef: String(coefDe(t)) })) : [], tab });
 }
 // Après « Enregistrer », « Annuler », « Supprimer » ou la flèche retour.
 function fermer(id) {
@@ -195,7 +196,7 @@ function ficheHtml() {
   if (f.t === 'axe') {
     const ailleurs = epreuveIds().map(epreuveDef).filter(t => !f.list.some(x => x.id === t.id));
     body = `${nom}<h2>Épreuves de cet axe</h2>
-      ${f.list.length ? `<p class="hint">Coche celles qui comptent : le rang de l’axe est leur moyenne.</p><div class="card">${f.list.map((x, i) => `<div class="ligne"><label><input type="checkbox" data-epon="${i}" ${x.on ? 'checked' : ''}> ${esc(epreuveDef(x.id).name)}</label><button type="button" class="ghost small" data-eplie="${esc(x.id)}">Seuils</button></div>`).join('')}</div>` : '<p class="mut">Aucune pour l’instant.</p>'}
+      ${f.list.length ? `<p class="hint">Coche celles qui comptent : le rang de l’axe est leur moyenne, et chacune pèse selon le poids choisi à droite.</p><div class="card">${f.list.map((x, i) => `<div class="ligne"><label><input type="checkbox" data-epon="${i}" ${x.on ? 'checked' : ''}> ${esc(epreuveDef(x.id).name)}</label><select data-epcoef="${i}" aria-label="Poids de ${esc(epreuveDef(x.id).name)}">${options(COEFS.map(([v]) => [v, '×' + plain(Number(v))]), x.coef)}</select><button type="button" class="ghost small" data-eplie="${esc(x.id)}">Seuils</button></div>`).join('')}</div>` : '<p class="mut">Aucune pour l’instant.</p>'}
       <button type="button" class="ghost wide" data-eplie="">＋ Créer une épreuve</button>
       ${ailleurs.length ? `<label>Ou déplacer ici une épreuve d’un autre axe <select data-prendre>${options([['', 'Choisir…'], ...ailleurs.map(t => [t.id, `${t.name} (${axeIds().includes(t.axis) ? axeDef(t.axis).name : 'sans axe'})`])], '')}</select></label>` : ''}
       ${vieHtml('Une perf perd la moitié de son poids en')}
@@ -211,6 +212,7 @@ function ficheHtml() {
       ${seuilsHtml()}
       ${f.key && !TEMPS.slice(0, 1).includes(f.unit) && f.unit !== 'cm' ? lien : ''}
       ${vieHtml('Une perf perd la moitié de son poids en', [['', 'Comme l’axe']])}
+      <label>Poids dans l’axe <select data-x="coef">${options(COEFS, f.coef)}</select></label>
       <div class="checks">${box('on', 'Compte dans le rang de l’axe')}</div>`;
   }
   return `<h2>${esc(f.key ? (f.t === 'ep' ? epreuveDef : axeDef)(f.key).name : f.t === 'ep' ? 'Nouvelle épreuve' : 'Nouvel axe')}</h2>${body}
@@ -234,7 +236,7 @@ function saveFiche() {
     }
     for (const x of f.list) {
       const t = epreuveDef(x.id);
-      if (t.axis !== id || !t.off !== x.on) data.lib.epreuves[x.id] = { ...custom('epreuves', x.id), id: x.id, axis: id, off: !x.on, updatedAt: now };
+      if (t.axis !== id || !t.off !== x.on || coefDe(t) !== Number(x.coef)) data.lib.epreuves[x.id] = { ...custom('epreuves', x.id), id: x.id, axis: id, off: !x.on, coef: Number(x.coef), updatedAt: now };
     }
     return id;
   }
@@ -253,7 +255,7 @@ function saveFiche() {
   }
   if (!base && !marks.h && !marks.f) return fail('Remplis au moins deux seuils.');
   const id = f.key || 'ep_' + newId();
-  data.lib.epreuves[id] = { id, name, axis: f.axis, unit: f.unit, auto: f.auto || null, off: !f.on, vie: Number(f.vie) || null, marks, guess, updatedAt: now };
+  data.lib.epreuves[id] = { id, name, axis: f.axis, unit: f.unit, auto: f.auto || null, off: !f.on, vie: Number(f.vie) || null, coef: Number(f.coef), marks, guess, updatedAt: now };
   return id;
 }
 const garder = () => { persist(); sync(); };
@@ -299,6 +301,7 @@ $('epreuves').addEventListener('input', ev => {
   if (el.form?.dataset.test) saisies[el.form.dataset.test] = Object.fromEntries(new FormData(el.form));
   else if (fiche && x) fiche[x] = el.type === 'checkbox' ? el.checked : el.value;
   else if (fiche && el.dataset.epon) fiche.list[el.dataset.epon].on = el.checked;
+  else if (fiche && el.dataset.epcoef) fiche.list[el.dataset.epcoef].coef = el.value;
   else if (fiche && m) { fiche.ms[fiche.who][m] = el.value; const gris = deduits(); $('epreuves').querySelectorAll('[data-m]').forEach(i => { i.placeholder = gris[i.dataset.m]; }); }
 });
 // À qui on se compare : hommes ou femmes, et la tranche d'âge.
@@ -315,7 +318,7 @@ $('epreuves').addEventListener('change', ev => {
   const { x, prendre } = ev.target.dataset, f = fiche;
   if (!f) return;
   if (x === 'vie' || x === 'axis') $('vietxt').textContent = vieTxt();
-  if (prendre !== undefined && ev.target.value) { f.list.push({ id: ev.target.value, on: true }); drawEpreuves(); }
+  if (prendre !== undefined && ev.target.value) { f.list.push({ id: ev.target.value, on: true, coef: String(coefDe(epreuveDef(ev.target.value))) }); drawEpreuves(); }
   // Partir d'un exercice remplit le nom et ce qu'on mesure.
   if (x === 'auto' && !f.key && f.auto) {
     const [cat, n] = exoDe(f), cols = cat && exCols(cat, n);

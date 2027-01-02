@@ -238,3 +238,4 @@ body.bilan #records { display: none; }
 @keyframes eclat{0%,100%{filter:drop-shadow(0 0 2px var(--r))}50%{filter:drop-shadow(0 0 9px var(--r))}}
 @keyframes scintille{0%,100%{opacity:.25}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.eclat,.sceau .etoile{animation:none}.eclat{filter:drop-shadow(0 0 5px var(--r))}}
+.ligne select { width: auto; flex: none; margin: 0 6px; }
