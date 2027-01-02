@@ -79,7 +79,9 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
    data.lib.perfs=keep;return out;});
  assert.deepEqual(g.f,[1,.98,.78,.5,.14]);assert.deepEqual(g.vies,[[1,.78,.5,.14,0],[1,.98,.92,.78,.14,0]]);assert.deepEqual(g.conf,[.33,.67,1,1.05,1.1]);assert.equal(g.old,.23);
  assert.deepEqual(g.lvl,[4,4,3,4]);assert.deepEqual(g.vieux,[null,0,0]);assert(g.mean>2.5&&g.mean<2.8,'le bon rang pèse plus : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
- const pipes=await q.evaluate(()=>[.1,.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')].concat(d.querySelector('.ask')?'?':[]);}));assert.deepEqual(pipes,[[1,true,'?'],[1,true],[1,false],[2,false],[3,false]]);
+ const pipes=await q.evaluate(()=>[.1,.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')].concat(d.querySelector('.ask')?'?':[]);}));assert.deepEqual(pipes,[[2,true,'?'],[2,true],[1,false],[2,false],[3,false]]);
+ // le trait continu suit la confiance, et il est entier à 90 %
+ assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
  // le vieillissement se règle par axe, et par épreuve
  await q.click('#epreuves [data-axe=endurance]');assert.equal(await q.inputValue('#epreuves [data-x=vie]'),'6');assert((await q.textContent('#vietxt')).includes('50 % à six mois, 6 % à un an')||(await q.textContent('#vietxt')).includes('50 % à six mois'));
  await q.selectOption('#epreuves [data-x=vie]','12');assert((await q.textContent('#vietxt')).includes('78 % à six mois, 50 % à un an, 14 % à deux ans. Plus rien après 3,5 ans'));await shot('p9');await q.click('#epreuves [data-act=save]');

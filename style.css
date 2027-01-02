@@ -164,7 +164,10 @@ table.sets button{padding:6px 8px;font-size:12px}
 .rang.r-vide,#rang.r-vide{background:none;color:var(--mut);border-color:var(--line)}
 .rang.geant{flex:none;min-width:76px;border-width:3px;border-radius:16px;font-size:46px;line-height:70px}
 .rang.doute{background:none;color:var(--r);border:2px dotted var(--r);opacity:.75}
-.rang.prov,#rang.prov{background:none;color:var(--r);border-style:dashed}
+.rang.prov,#rang.prov{position:relative;background:none;color:var(--r);border-color:transparent}
+.rang .cadre,#rang .cadre{position:absolute;left:-2px;top:-2px;width:calc(100% + 4px);height:calc(100% + 4px);pointer-events:none}
+.cadre rect{fill:none;stroke:var(--r)}.cadre .fond{stroke-width:1.5;opacity:.6}.cadre .fait{stroke-width:2.2}
+.sceau rect.fond{opacity:.6}
 #rang{margin-left:12px;padding:3px 11px;border:2px solid var(--r);border-radius:8px;background:var(--r);color:var(--card);font-size:15px;font-weight:700}
 #sync{min-width:0}
 .versus{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px}

@@ -6,7 +6,10 @@ const pourcent = p => (p > 99 ? plain(p) : p < 1 ? 'moins de 1' : Math.round(p))
 const gens = t => (versus() === 'f' ? 'des femmes' : 'des hommes') + (trancheAge() ? ' ' + AGES[trancheAge()][2] : '') + (t?.tous ? '' : ' qui s’entraînent');
 // Sous 20 % de confiance, la lettre pâlit et porte un « ? ».
 const ecrit = (c, conf) => c == null ? '–' : rangDe(c) + (conf < DOUTE ? '?' : '');
-const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}">${ecrit(c, conf)}</span>`;
+// Le cadre d'un rang pas encore sûr : un pointillé, recouvert d'un trait continu à mesure que la confiance monte (entier à PLEIN).
+const plein = conf => Math.min(1, Math.max(0, conf) / PLEIN).toFixed(3);
+const cadre = conf => `<svg class="cadre" viewBox="0 0 32 26" preserveAspectRatio="none" aria-hidden="true">${['fond', 'fait'].map(k => `<rect class="${k}" x="1" y="1" width="30" height="24" rx="7" pathLength="${k === 'fond' ? 24 : 1}" stroke-dasharray="${k === 'fond' ? '0.45 0.55' : plein(conf) + ' 1'}"/>`).join('')}</svg>`;
+const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}">${ecrit(c, conf)}${cls === 'prov' ? cadre(conf) : ''}</span>`;
 const barre = c => `<progress max="1" value="${etage(c) === 6 ? 1 : (c - etage(c)).toFixed(3)}"></progress>`;
 // Ce qu'il manque pour le rang suivant.
 function suite(t, v) {
@@ -21,10 +24,10 @@ const ageTxt = x => x.f < 0.5 ? ` · ${depuis(perfsDe(x.t)[0].date)}, ${x.f ? '�
 const confTxt = v => `<div class="conf"><span>Confiance ${v > 0 && v < 0.01 ? 'moins de 1' : Math.round(v * 100)} %</span><progress max="1" value="${Math.min(1, v).toFixed(3)}"></progress></div>`;
 // Le rang global : un cadre en pointillés qui se remplit avec la confiance, plein à 90 %, doublé à 100 %, triplé au-delà de 105 %. Sous 20 %, la lettre aussi est en pointillés, sous un « ? ».
 function sceau(c, conf) {
-  const full = conf >= PLEIN, doute = conf < DOUTE, d = full ? 1 : Math.max(0.12, conf);
+  const full = conf >= PLEIN, doute = conf < DOUTE;
   const ring = (k, w, extra = '') => `<rect x="${k}" y="${k}" width="${96 - 2 * k}" height="${96 - 2 * k}" rx="${Math.max(4, 24 - k)}" stroke-width="${w}" ${extra}/>`;
   return `<svg class="sceau r-${rangDe(c)}${full ? ' plein' : ''}" viewBox="0 0 96 96" role="img" aria-label="Rang ${rangDe(c)}${doute ? ' à confirmer' : ''}, confiance ${Math.round(conf * 100)} %">
-    ${conf >= 1.05 ? ring(1, 1.5, 'class="anneau"') : ''}${conf >= 0.995 ? ring(5, 1.5, 'class="anneau"') : ''}${ring(11, 4, full ? '' : `pathLength="16" stroke-dasharray="${d.toFixed(3)} ${(1 - d).toFixed(3)}"`)}
+    ${conf >= 1.05 ? ring(1, 1.5, 'class="anneau"') : ''}${conf >= 0.995 ? ring(5, 1.5, 'class="anneau"') : ''}${full ? ring(11, 4) : ring(11, 2, 'class="fond" pathLength="32" stroke-dasharray="0.45 0.55"') + ring(11, 4, `class="fait" pathLength="1" stroke-dasharray="${plein(conf)} 1"`)}
     <text x="48" y="${doute ? 71 : 64}" text-anchor="middle"${doute ? ' class="vague"' : ''}>${rangDe(c)}</text>${doute ? '<text x="48" y="61" text-anchor="middle" class="ask">?</text>' : ''}</svg>`;
 }
 
@@ -55,6 +58,7 @@ function drawBadge(b) {
   const el = $('rang');
   if (b.c != null && b.conf < DOUTE) el.innerHTML = `<svg viewBox="0 0 30 28" aria-hidden="true"><text x="15" y="25" text-anchor="middle" class="vague">${rangDe(b.c)}</text><text x="15" y="20.5" text-anchor="middle" class="ask">?</text></svg>`;
   else el.textContent = b.c == null ? 'Rang ?' : rangDe(b.c);
+  if (b.c != null && b.conf < PLEIN) el.insertAdjacentHTML('beforeend', cadre(b.conf));
   el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < PLEIN ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '');
   el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c) + (b.conf < DOUTE ? ' à confirmer' : '')));
 }
