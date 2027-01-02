@@ -40,6 +40,10 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.equal(e[0][0],null);assert.equal(Math.floor(e[0][1]+1e-9),2);assert.equal(Math.floor(e[0][2]+1e-9),4);assert(e[1]);assert.equal(e[2],null);
  await q.click('#rang');assert(await q.isVisible('.evolution'));assert(await q.locator('.toile .avant').count()===1);await shot('n6');
  await q.click('[data-evoaxe=force]');assert(await q.locator('.evolution .evo').count()>5);await q.selectOption('[data-evo=depuis]','0');assert((await q.textContent('#profil')).includes('En gris'));await q.selectOption('[data-evo=depuis]','30');
- for(const t of ['add','week','log','lib','prog','set','profil','epreuves']){await onglet(q,t);assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),t+' déborde');}
+ for(const t of ['add','week','log','lib','prog','set','profil','epreuves']){await onglet(q,t);assert.equal(await q.evaluate(()=>[...document.querySelectorAll('header *,main *')].filter(e=>!e.closest('svg')&&e.getBoundingClientRect().width&&e.getBoundingClientRect().right>361).map(e=>e.id||e.className||e.tagName).join(' ')),'',t+' déborde');}
+ await q.evaluate(()=>mesure());await onglet(q,'set');assert((await q.textContent('#ecran')).includes('Rien ne dépasse'));
+ // même si quelque chose dépasse, la barre du bas reste entière à l'écran
+ await onglet(q,'week');await q.evaluate(()=>{const d=document.createElement('div');d.id='large';document.getElementById('week').prepend(d);d.style.width='520px';d.style.height='9px';});await q.waitForTimeout(200);
+ assert.deepEqual(await q.evaluate(()=>{const b=document.querySelector('#nav-suivi').getBoundingClientRect();return [innerWidth,innerHeight,Math.round(b.right),Math.round(b.bottom)];}),[360,780,360,780]);await onglet(q,'set');assert((await q.textContent('#ecran')).includes('large (week'));
  assert.deepEqual(errors,[]);console.log('OK navigation');await br.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});

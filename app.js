@@ -819,7 +819,18 @@ const PROFIL = ['profil', 'epreuves'], GERER = ['lib', 'prog', 'set'];
 let avant = 'add', gere = 'lib'; // le dernier onglet du suivi, et le dernier derrière la roue
 const ecran = tab => PROFIL.includes(tab) ? 'profil' : GERER.includes(tab) ? 'gerer' : 'suivi';
 const enGestion = () => !$('nav-gerer').hidden;
+// Ce qui dépasse à droite de l'écran qu'on quitte : affiché dans Réglages, pour trouver un défaut propre à un téléphone.
+const depasse = new Set();
+function mesure() {
+  const w = document.documentElement.clientWidth;
+  for (const e of document.querySelectorAll('header *, main *')) {
+    if (depasse.size > 5 || e.closest('svg')) continue;
+    const b = e.getBoundingClientRect();
+    if (b.width && b.right > w + 1) depasse.add(`${e.id || e.className || e.tagName.toLowerCase()} (${avant}, +${Math.round(b.right - w)})`);
+  }
+}
 function show(tab) {
+  mesure();
   for (const s of TABS) $('tab-' + s).hidden = s !== tab;
   const mode = ecran(tab);
   if (mode === 'suivi') avant = tab;
@@ -833,6 +844,7 @@ function show(tab) {
   render();
   if (tab === 'lib') renderLib();
   if (tab === 'prog') renderProg();
+  if (tab === 'set') $('ecran').textContent = `Écran : ${screen.width} × ${screen.height}, page : ${innerWidth} × ${innerHeight}, zoom : ${comma(Math.round((window.visualViewport?.scale || 1) * 100) / 100)}. ${depasse.size ? 'Dépasse à droite : ' + [...depasse].join(', ') : 'Rien ne dépasse.'}`;
   scrollTo(0, 0);
 }
 function render() {

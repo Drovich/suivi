@@ -2,6 +2,8 @@
 @media (prefers-color-scheme:dark){:root{--bg:#121513;--card:#1c201e;--fg:#e8ebe9;--mut:#98a29c;--line:#333a36;--acc:#5cc29c;--warn:#f0a070}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* La page ne peut ni dépasser l'écran ni rester zoomée : sinon la barre du bas sort du cadre. */
+html{touch-action:pan-x pan-y}html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
 h1{font-size:20px;margin:0}h2{font-size:16px;margin:22px 0 8px}
@@ -33,7 +35,7 @@ body.timing{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:8px 12px;background:var(--card);color:var(--fg);border-color:var(--line)}
 .chips button.on{background:var(--acc);color:var(--card);border-color:var(--acc)}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;min-width:0;font-size:13px;background:none;border:0;border-radius:0;color:var(--mut);padding:16px 2px}
 nav button.on{color:var(--acc);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
