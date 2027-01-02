@@ -10,7 +10,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const at=t=>q.clock.setFixedTime(new Date(t)), val=s=>q.inputValue(s), txt=s=>q.textContent(s);
  const saved=()=>q.evaluate(()=>Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k!=='suivi-chrono'&&localStorage.getItem(k).includes('"entries"')))).entries));
  await at('2027-01-05T19:00:00');await q.goto('http://localhost:8766/');
- assert(!(await q.isVisible('#go')),'pas de durée pour les tractions');
+ assert(await q.isVisible('#go'),'les tractions se démarrent aussi');
  await q.click('[data-type=bloc]');await q.click('#go');assert(await q.isVisible('#chrono'));assert(!(await q.isVisible('#go')));
  await at('2027-01-05T20:12:00');await q.reload();   // l'appli a été fermée entre-temps
  assert((await txt('#chrono-text')).includes('1:12:00'));

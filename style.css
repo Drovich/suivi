@@ -28,6 +28,13 @@ button.ghost{background:transparent;color:var(--acc)}
 .live:empty,.run .hint:empty{display:none}
 .run .small{margin-left:0;margin-top:6px}
 #tension:empty{display:none}
+#form.bilan>:not(#recap,#climb,#sport,#zones,#zoneplus,label,.actions,#msg),#form.bilan>label:first-of-type,#form.bilan #drop{display:none}
+#recap h2{margin:0}#recap p{margin:4px 0 0}
+body.bilan #matin{display:none}
+#form.bilan.table>#moves{display:block}#form.bilan.table>#moves>:not(#tags,#maxlabel){display:none}
+.chiffres{display:flex;gap:8px;margin:12px 0}.chiffres div{flex:1;min-width:0;text-align:center;border:1px solid var(--line);border-radius:10px;padding:8px 4px}
+.chiffres b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.chiffres span{font-size:12px;color:var(--mut)}
+.fait{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0}.fait>div{flex:1;min-width:0}.fait button{padding:6px 10px;font-size:13px}
 #chrono{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--card);border-top:2px solid var(--acc)}
 #chrono span{flex:1;min-width:0;font-weight:700;font-variant-numeric:tabular-nums}
 #chrono button{padding:8px 12px;font-size:14px}

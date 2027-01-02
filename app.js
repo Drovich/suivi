@@ -581,16 +581,19 @@ const setChrono = c => { c ? localStorage.setItem(CHRONO, JSON.stringify(c)) : l
 const dayOf = ms => iso(new Date(ms));
 const minutes = c => Math.max(1, Math.round(((c.end || Date.now()) - c.start) / 60000));
 // Le chrono concerne-t-il la saisie affichée ?
-const chronoHere = () => { const c = chrono(), d = $('date').value; return c && !editing && c.type === type && typeDef(type).fields.includes('duration') && (d === dayOf(c.start) || (!c.end && d === today())) ? c : null; };
+// Les activités qui se démarrent : celles qui notent une durée, plus les pompes et les tractions.
+const chronometre = t => t === 'pompes' || t === 'tractions' || (t !== 'reveil' && typeDef(t).fields.includes('duration'));
+const chronoHere = () => { const c = chrono(), d = $('date').value; return c && !editing && c.type === type && chronometre(type) && (d === dayOf(c.start) || (!c.end && d === today())) ? c : null; };
 function clock(ms) {
   const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), two = v => String(v).padStart(2, '0');
   return (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60);
 }
 function drawChrono() {
   const c = chrono();
-  $('go').hidden = !!c || !!editing || $('date').value !== today() || !typeDef(type).fields.includes('duration');
+  $('go').hidden = !!c || !!editing || $('date').value !== today() || !chronometre(type);
   $('chrono').hidden = !c;
   document.body.classList.toggle('timing', !!c);
+  drawBilan();
   if (!c) return;
   $('chrono-text').textContent = c.end ? `${typeName(c.type)} · ${minutes(c)} min, à enregistrer` : `${typeName(c.type)} · ${clock(Date.now() - c.start)}`;
   $('chrono-stop').textContent = c.end ? 'Voir' : 'Terminer';
@@ -604,11 +607,14 @@ $('chrono-stop').onclick = () => {
   setChrono(c);
   if (editing) reset();
   show('add');
+  // Venu d'une autre activité ou d'un autre jour : on reprend d'abord la séance, sinon ses séries ne seraient pas à l'écran.
+  const ailleurs = type !== c.type || $('date').value !== dayOf(c.start);
   if (type !== c.type) setType(c.type);
   $('date').value = dayOf(c.start);
+  if (ailleurs) resume();
   prefill();
-  $('msg').textContent = minutes(c) > TROP ? `Chrono lancé il y a ${Math.round(minutes(c) / 60)} h : indique la durée toi-même.` : 'Complète puis enregistre.';
-  $('save').scrollIntoView({ block: 'center' });
+  $('msg').textContent = minutes(c) > TROP ? `Chrono lancé il y a ${Math.round(minutes(c) / 60)} h : indique la durée toi-même.` : '';
+  ouvrirBilan(c);
 };
 $('chrono-resume').onclick = () => { const c = chrono(); if (!c) return; delete c.end; setChrono(c); if ($('duration').dataset.auto) { $('duration').value = ''; $('duration').dataset.auto = ''; } };
 $('chrono-drop').onclick = () => {
@@ -710,7 +716,9 @@ $('form').onsubmit = ev => {
     c.end ||= Date.now();
     Object.assign(e, { start: c.start, end: c.end });
     // Une durée tapée à la main reste ; sinon c'est celle du chrono.
-    if ((e.duration == null || $('duration').dataset.auto) && minutes(c) <= TROP) e.duration = minutes(c);
+    const pris = cloreAutres(c, id);
+    if ((e.duration == null || $('duration').dataset.auto) && minutes(c) <= TROP) e.duration = Math.max(1, minutes(c) - pris);
+    data.entries[id] = e;
     setChrono(null);
   }
   data.entries[id] = e; persist(); reset(); render(); sync();
