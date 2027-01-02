@@ -41,7 +41,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert((await page.textContent('#week')).includes('était-elle réussie'));await page.click('text=À répéter');
  assert((await page.textContent('#week .big')).includes('Semaine 2'));
  // suppression propagée
- await onglet(page,'log');const b=page.locator('[data-del=zz]');await b.click();await page.locator('[data-del=zz]').click();await page.waitForTimeout(600);
+ await onglet(page,'log');await page.evaluate(()=>document.querySelectorAll('#history details').forEach(d=>d.open=true));const b=page.locator('[data-del=zz]');await b.click();await page.locator('[data-del=zz]').click();await page.waitForTimeout(600);
  assert(JSON.parse(remote).entries.zz.deleted);
  // 3. nouveautés
  const c3=await br.newContext({viewport:{width:390,height:844},serviceWorkers:'block',colorScheme:'dark',locale:'fr-FR'});const p=await c3.newPage();p.on('pageerror',e=>errors.push(e.message));
@@ -55,8 +55,8 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await p.click('[data-type=bras]');assert.equal(await p.locator('.ex').count(),0);await p.check('input[value=Sparring]');await p.fill('#maxEfforts','4');await p.click('text=Dimanche A');await p.fill('#effort','8');await p.click('#save');
  await p.click('[data-type=bloc]');await p.fill('#before5','9');await p.fill('#back2','3');await p.click('#save');
  await onglet(p,'log');const h=await p.textContent('#history');assert(h.includes('16 reps en 8 séries'),h);assert(h.includes('4 efforts max')&&h.includes('9 blocs avant 5/10'));
- await p.click('#history summary');await p.screenshot({path:'hist.png',fullPage:true});
- await p.locator('details [data-del]').first().click();await p.locator('details [data-del]').first().click();assert((await p.textContent('#history')).includes('14 reps en 7'));assert(await p.locator('details[open]').count()===1);
+ await p.click('#history .day details summary');await p.screenshot({path:'hist.png',fullPage:true});
+ await p.locator('details [data-del]').first().click();await p.locator('details [data-del]').first().click();assert((await p.textContent('#history')).includes('14 reps en 7'));assert(await p.locator('#history details[data-k][open]').count()===1);
  await p.locator('.day > .item [data-edit]').first().click();await p.click('#save');
  // 4. défi pompes
  const c4=await br.newContext({viewport:{width:390,height:844},serviceWorkers:'block',colorScheme:'dark',locale:'fr-FR'});const q=await c4.newPage();q.on('pageerror',e=>errors.push(e.message));

@@ -41,7 +41,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert((await page.textContent('#week')).includes('était-elle réussie'));await page.click('text=À répéter');
  assert((await page.textContent('#week .big')).includes('Semaine 2'));
  // suppression propagée
- await onglet(page,'log');const b=page.locator('[data-del=zz]');await b.click();await page.locator('[data-del=zz]').click();await page.waitForTimeout(600);
+ await onglet(page,'log');await page.evaluate(()=>document.querySelectorAll('#history details').forEach(d=>d.open=true));const b=page.locator('[data-del=zz]');await b.click();await page.locator('[data-del=zz]').click();await page.waitForTimeout(600);
  assert(JSON.parse(remote).entries.zz.deleted);
  // 2. hors ligne avec le service worker
  const c2=await br.newContext({viewport:{width:390,height:844}});const p2=await c2.newPage();p2.on('pageerror',e=>errors.push(e.message));

@@ -742,30 +742,61 @@ function renderLog() {
 const open = new Set();
 const item = e => `<div class="item"><div><b>${esc(typeName(e.type))}</b><br>${esc(describe(e))}${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>
   <button class="ghost" data-edit="${esc(e.id)}">Modifier</button><button class="ghost" data-del="${esc(e.id)}" aria-label="Supprimer">✕</button>${detailHtml(e, 'h')}</div>`;
+// L'historique se plie : des jours, dans des semaines, dans des mois. Ouverts au départ : cette semaine, aujourd'hui et hier.
+// « plis » ne retient que ce que l'utilisateur a changé par rapport à ce départ.
+const plis = new Map();
+const pli = (key, def, cls, head, body) => `<details class="${cls}" data-pli="${key}" data-def="${def ? 1 : ''}" ${plis.get(key) ?? def ? 'open' : ''}><summary>${head}</summary>${body}</details>`;
+const nb = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const volumeDe = list => list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + volume(e), 0);
+function bilanPli(list) { // résumé d'une semaine ou d'un mois ; le réveil n'est pas une séance
+  const s = list.filter(e => e.type !== 'reveil'), reps = volumeDe(list);
+  return `<div class="mut">${s.length ? `${nb(new Set(s.map(e => e.date)).size, 'jour')} · ${nb(s.length, 'séance')}` : 'Réveil seulement'}${reps ? ` · ${nb(reps, 'traction')}` : ''}</div>`;
+}
+function jourHtml(date, list) {
+  // Les séries de volume de même prise et même lest sont réunies sur une ligne.
+  const groups = new Map();
+  for (const e of [...list].reverse()) {
+    const k = e.type === 'pompes' ? `${date}|pompes` : e.type === 'tractions' && e.kind === 'volume' ? `${date}|${e.grip}|${e.load}` : e.id;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(e);
+  }
+  const total = volumeDe(list), noms = [...new Set([...list].reverse().map(e => typeName(e.type)))].join(', ');
+  return pli('j' + date, date >= addDays(today(), -1), 'card day', `<b>${esc(fr(date))}</b>${total ? ` · ${total} reps de volume` : ''}${esc(goalHeader(date))}<div class="mut vu">${esc(noms)}</div>`, [...groups].map(([k, g]) => {
+    if (g.length === 1) return item(g[0]);
+    if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flags(g)}</summary>${g.map(item).join('')}</details>`;
+    const reps = g.reduce((n, e) => n + volume(e), 0), sets = g.reduce((n, e) => n + e.sets, 0);
+    const arms = g.filter(e => e.arm != null).map(e => e.arm);
+    return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${score(Math.max(...arms))}` : ''}${flags(g)}</summary>${g.map(item).join('')}</details>`;
+  }).join(''));
+}
+function semaineHtml(lundi, list) {
+  const now = monday(today()), court = d => parse(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const nom = lundi === now ? 'Cette semaine' : lundi === addDays(now, -7) ? 'Semaine dernière' : `${court(lundi)} au ${court(addDays(lundi, 6))}`;
+  const jours = par(list, e => e.date);
+  return pli('s' + lundi, lundi >= now, 'sem', `<b>${esc(nom)}</b>${bilanPli(list)}`, [...jours].map(([d, l]) => jourHtml(d, l)).join(''));
+}
+function par(list, cle) { const m = new Map(); for (const e of list) { const k = cle(e); if (!m.has(k)) m.set(k, []); m.get(k).push(e); } return m; }
 function drawHistory() {
   // Une case du détail en cours de saisie n'est pas remplacée par une synchronisation.
   if (document.activeElement?.tagName === 'INPUT' && document.activeElement.closest('#history')) return;
-  const days = new Map();
-  for (const e of live()) { if (!days.has(e.date)) days.set(e.date, []); days.get(e.date).push(e); }
-  $('history').innerHTML = [...days].slice(0, 90).map(([date, list]) => {
-    // Les séries de volume de même prise et même lest sont réunies sur une ligne.
-    const groups = new Map();
-    for (const e of [...list].reverse()) {
-      const k = e.type === 'pompes' ? `${date}|pompes` : e.type === 'tractions' && e.kind === 'volume' ? `${date}|${e.grip}|${e.load}` : e.id;
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(e);
-    }
-    const total = list.filter(e => e.type === 'tractions' && e.kind === 'volume').reduce((n, e) => n + volume(e), 0);
-    return `<div class="card day"><h3>${esc(fr(date))}${total ? ` · ${total} reps de volume` : ''}${esc(goalHeader(date))}</h3>${[...groups].map(([k, g]) => {
-      if (g.length === 1) return item(g[0]);
-      if (g[0].type === 'pompes') return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Pompes</b> : ${g.reduce((n, e) => n + e.count, 0)} en ${g.reduce((n, e) => n + (e.sets || 1), 0)} séries${flags(g)}</summary>${g.map(item).join('')}</details>`;
-      const reps = g.reduce((n, e) => n + volume(e), 0), sets = g.reduce((n, e) => n + e.sets, 0);
-      const arms = g.filter(e => e.arm != null).map(e => e.arm);
-      return `<details data-k="${esc(k)}" ${open.has(k) ? 'open' : ''}><summary><b>Tractions</b> volume ${esc(g[0].grip.toLowerCase())} +${esc(g[0].load)} kg : ${reps} reps en ${sets} séries${arms.length ? ` · avant-bras max ${score(Math.max(...arms))}` : ''}${flags(g)}</summary>${g.map(item).join('')}</details>`;
-    }).join('')}</div>`;
-  }).join('') || '<p class="mut">Rien pour l’instant.</p>';
+  const limite = addDays(monday(today()), -21), semaines = [...par(live(), e => monday(e.date))];
+  // Les quatre dernières semaines sont en vue ; les autres sont rangées par mois, selon leur jeudi.
+  const html = semaines.filter(([l]) => l >= limite).map(([l, list]) => semaineHtml(l, list));
+  for (const [m, sem] of par(semaines.filter(([l]) => l < limite), ([l]) => addDays(l, 3).slice(0, 7))) {
+    const key = 'm' + m, entame = semaines.some(([l]) => l >= limite && addDays(l, 3).slice(0, 7) === m); // la suite du mois est déjà en vue au-dessus
+    const nom = (entame ? 'début ' : '') + parse(m + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    // Un mois plié n'est pas rempli : l'historique reste léger au bout de plusieurs années.
+    html.push(pli(key, false, 'sem mois', `<b>${esc(nom[0].toUpperCase() + nom.slice(1))}</b>${bilanPli(sem.flatMap(x => x[1]))}`, plis.get(key) ? sem.map(([l, list]) => semaineHtml(l, list)).join('') : ''));
+  }
+  $('history').innerHTML = html.join('') || '<p class="mut">Rien pour l’instant.</p>';
 }
-$('history').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? open.add(k) : open.delete(k); }, true);
+$('history').addEventListener('toggle', ev => {
+  const { k, pli: p, def } = ev.target.dataset, on = ev.target.open;
+  if (k) on ? open.add(k) : open.delete(k);
+  if (!p) return;
+  on === !!def ? plis.delete(p) : plis.set(p, on);
+  if (p[0] === 'm' && on && ev.target.children.length === 1) drawHistory();
+}, true);
 $('history').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b || !(b.dataset.del || b.dataset.edit)) return;
