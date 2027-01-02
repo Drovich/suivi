@@ -85,10 +85,10 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.deepEqual(g.f,[1,.98,.78,.5,.14]);assert.deepEqual(g.vies,[[1,.78,.5,.14,0],[1,.98,.92,.78,.14,0]]);assert.deepEqual(g.conf,[.17,.5,1,1.05,1.1]);assert.equal(g.old,.23);
  assert.deepEqual(g.lvl,[4,4,3,4]);assert.deepEqual(g.vieux,[null,0,0]);assert(g.mean>2&&g.mean<2.3,'le bon rang pèse plus, le 1 km deux fois moins : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
  const pipes=await q.evaluate(()=>[.1,.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')].concat(d.querySelector('.ask')?'?':[]);}));assert.deepEqual(pipes,[[2,true,'?'],[2,true],[2,true],[2,false],[3,false]]);
- // le rang global : D partout donne C, un axe au-dessus aide, un point faible coûte cher, et monter un axe ne fait jamais baisser
+ // le rang global : bas du D partout reste D, haut du D avec un axe en haut du C reste C, S partout avec un E donne A, et monter un axe ne fait jamais baisser
  const gl=await q.evaluate(()=>{const f=(...l)=>Math.round(rangGlobal(l.map(c=>({c,p:1})),5).c*100)/100;let pire=0;for(let i=0;i<4000;i++){const l=Array.from({length:5},(_,k)=>((i*(k+3)*37)%690)/100),m=[...l];m[i%5]=Math.min(6.99,m[i%5]+.1);pire=Math.min(pire,rangGlobal(m.map(c=>({c,p:1})),5).c-rangGlobal(l.map(c=>({c,p:1})),5).c);}
-   return [f(1,1,1,1,1),f(5,5,5,5,5),f(1.9,1.9,1.9,1.9,2.9),f(4.5,4.5,4.5,4.5,1.5),f(0,0,0,0,0),rangGlobal([{c:2,p:1},{c:2,p:1}],5).c,rangGlobal([],5).c,pire>=0];});
- assert.deepEqual(gl,[2,6,3.05,4.12,0,2.4,null,true]);
+   return [f(1,1,1,1,1),f(1.5,1.5,1.5,1.5,1.5),Math.floor(f(1.95,1.95,1.95,1.95,2.95)),Math.floor(f(5,5,5,5,0)),Math.floor(f(5.5,5.5,5.5,5.5,.5)),f(0,0,0,0,0),Math.round(rangGlobal([{c:2,p:1},{c:2,p:1}],5).c*100)/100,rangGlobal([],5).c,pire>=0];});
+ assert.deepEqual(gl,[1.5,2,2,4,4,0,2.2,null,true]);
  // le trait continu suit la confiance, entier à 90 % ; le rang brille au-delà de 100 %
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
