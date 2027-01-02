@@ -22,9 +22,9 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
      if(m[0]==null)continue;let last=-1;for(let k=0;k<=60;k++){const v=m[0]+(m[5]-m[0])*(k/50-.1),c=cote(t,v);if(!(c>last&&c>=0&&c<7))out.push(`${id} ${who} non croissant en ${v}`);last=c;}
    }
    delete data.lib.plan.bareme;
-   return {out,parts:[1,2,3,4,5,6].map(c=>Math.round(partCote(c)*100)/100),epley:[maxEstime({unit:'kg'},100,5),maxEstime({unit:'lest'},10,5),maxEstime({unit:'kg'},80,1)],lus:[lire('chrono','26:18'),lire('chrono','58,5'),lire('chrono','1:02:03'),lire('lest','-5'),lire('kg','')],nan:Number.isNaN(lire('chrono','abc')),dit:[duree(1578),duree(3723),duree(58.5),duree(119.96)]};
+   return {out,epley:[maxEstime({unit:'kg'},100,5),maxEstime({unit:'lest'},10,5),maxEstime({unit:'kg'},80,1)],lus:[lire('chrono','26:18'),lire('chrono','58,5'),lire('chrono','1:02:03'),lire('lest','-5'),lire('kg','')],nan:Number.isNaN(lire('chrono','abc')),dit:[duree(1578),duree(3723),duree(58.5),duree(119.96)]};
  });
- assert.deepEqual(calc.out,[]);assert.deepEqual(await q.evaluate(()=>axeIds().map(a=>epreuveIds().filter(t=>epreuveDef(t).axis===a).length)),[5,4,4,5,8]);assert.deepEqual(calc.parts,[20,40,60,80,96,99.6]);assert.deepEqual(calc.epley,[116.5,25,80]);
+ assert.deepEqual(calc.out,[]);assert.deepEqual(await q.evaluate(()=>axeIds().map(a=>epreuveIds().filter(t=>epreuveDef(t).axis===a).length)),[5,4,4,5,8]);assert.deepEqual(calc.epley,[116.5,25,80]);
  assert.deepEqual(calc.lus,[1578,58.5,3723,-5,null]);assert(calc.nan);assert.deepEqual(calc.dit,['26:18','1:02:03','58,5 s','2:00']);
  // vide au départ : on entre dans le profil, la barre du bas change, et on en ressort où on était
  await onglet(q,'week');assert.equal(await q.textContent('#rang'),'Rang ?');await q.click('#rang');
@@ -38,7 +38,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  }
  await q.click('#nav-profil [data-tab=epreuves]');
  // une perf par axe
- await perf('couche',{v:'85',r:'5'});assert.equal(await rank('couche'),'C');assert((await ep('couche').textContent()).includes('99 kg estimé, 85 kg × 5'));
+ await perf('couche',{v:'85',r:'5'});{const s=await ep('couche').locator('.bareme').textContent();assert(s.includes('très fort')&&s.includes('débutant')&&!s.includes('%'),s);}assert.equal(await rank('couche'),'C');assert((await ep('couche').textContent()).includes('99 kg estimé, 85 kg × 5'));
  assert.equal(await q.textContent('#rang .vague'),'C');assert.equal(await q.textContent('#rang .ask'),'?');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
  await perf('km5',{min:'27',sec:'0'});assert.equal(await rank('km5'),'E');assert((await ep('km5').textContent()).includes('42 s de moins pour D'));
  await perf('km5',{min:'23',sec:'0'});assert.equal(await rank('km5'),'C');assert.equal(await ep('km5').locator('.item').count(),2);
@@ -53,7 +53,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // un temps vide est refusé
  await openEp('m100');await ep('m100').locator('.perf button').click();assert((await ep('m100').textContent()).includes('Indique un temps'));await shot('p1');
  await q.click('#nav-profil [data-tab=profil]');assert(!(await q.textContent('#profil')).includes('provisoire'));assert.equal(await q.locator('.toile .point').count(),5);
- assert((await q.textContent('#profil')).includes('des hommes qui s’entraînent'));const before=await q.evaluate(()=>bilan().c);assert(before>2&&before<3,String(before));await shot('p2');
+ assert((await q.textContent('#profil')).includes('des hommes qui s’entraînent'));const before=await q.evaluate(()=>bilan().c);assert(before>2.5&&before<3.5,String(before));await shot('p2');
  // le barème change à tout moment, sans rien perdre
  await q.selectOption('#profil [data-bareme=who]','f');assert((await q.textContent('#profil')).includes('des femmes qui s’entraînent'));assert((await q.evaluate(()=>bilan().c))>before+.5);
  await q.reload();assert.equal(await q.evaluate(()=>versus()),'f');await q.click('#rang');await q.selectOption('#profil [data-bareme=who]','h');assert.equal(await q.evaluate(()=>bilan().c),before);
@@ -85,16 +85,20 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.deepEqual(g.f,[1,.98,.78,.5,.14]);assert.deepEqual(g.vies,[[1,.78,.5,.14,0],[1,.98,.92,.78,.14,0]]);assert.deepEqual(g.conf,[.17,.5,1,1.05,1.1]);assert.equal(g.old,.23);
  assert.deepEqual(g.lvl,[4,4,3,4]);assert.deepEqual(g.vieux,[null,0,0]);assert(g.mean>2&&g.mean<2.3,'le bon rang pèse plus, le 1 km deux fois moins : '+g.mean);assert(g.glob<2.5,'un axe peu sûr pèse moins : '+g.glob);
  const pipes=await q.evaluate(()=>[.1,.3,.92,1,1.1].map(v=>{const d=document.createElement('div');d.innerHTML=sceau(3,v);return [d.querySelectorAll('rect').length,!!d.querySelector('[stroke-dasharray]')].concat(d.querySelector('.ask')?'?':[]);}));assert.deepEqual(pipes,[[2,true,'?'],[2,true],[2,true],[2,false],[3,false]]);
+ // le rang global : D partout donne C, un axe au-dessus aide, un point faible coûte cher, et monter un axe ne fait jamais baisser
+ const gl=await q.evaluate(()=>{const f=(...l)=>Math.round(rangGlobal(l.map(c=>({c,p:1})),5).c*100)/100;let pire=0;for(let i=0;i<4000;i++){const l=Array.from({length:5},(_,k)=>((i*(k+3)*37)%690)/100),m=[...l];m[i%5]=Math.min(6.99,m[i%5]+.1);pire=Math.min(pire,rangGlobal(m.map(c=>({c,p:1})),5).c-rangGlobal(l.map(c=>({c,p:1})),5).c);}
+   return [f(1,1,1,1,1),f(5,5,5,5,5),f(1.9,1.9,1.9,1.9,2.9),f(4.5,4.5,4.5,4.5,1.5),f(0,0,0,0,0),rangGlobal([{c:2,p:1},{c:2,p:1}],5).c,rangGlobal([],5).c,pire>=0];});
+ assert.deepEqual(gl,[2,6,3.05,4.12,0,2.4,null,true]);
  // le trait continu suit la confiance, entier à 90 % ; le rang brille au-delà de 100 %
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
  // un côté modifié entraîne l'autre, dans les mêmes proportions, sans rien enregistrer pour lui
- const prop=await q.evaluate(()=>{const keep=data.lib.epreuves,out={};data.lib.epreuves={gainage:{id:'gainage',marks:{h:[168,234,280,900,1800,7200]},updatedAt:Date.now()}};const t=epreuveDef('gainage');out.f=t.marks.f;out.deduit=t.deduit;
+ const prop=await q.evaluate(()=>{const keep=data.lib.epreuves,out={};data.lib.epreuves={gainage:{id:'gainage',marks:{h:[200,320,510,840,1680,4200]},updatedAt:Date.now()}};const t=epreuveDef('gainage');out.f=t.marks.f;out.deduit=t.deduit;
    data.lib.epreuves={lestee:{id:'lestee',marks:{h:[13,25,34,47.5,72.5,90]},updatedAt:Date.now()}};out.lest=epreuveDef('lestee').marks.f;
    ouvrirEpreuve('lestee');fiche.ms.h=['20','30','40','55','75','95'];saveFiche();out.saved=Object.keys(data.lib.epreuves.lestee.marks);out.suit=epreuveDef('lestee').marks.f[0]>-5;data.lib.epreuves={detente:{id:'detente',off:false,vie:4,marks:{h:[41,49,54,62,73,90]},guess:{h:[]},updatedAt:Date.UTC(2027,0,2,12)}};const d=epreuveDef('detente');out.ancien=[d.marks.h[0],d.marks.f[0],d.vie,d.deduit??null];
    data.lib.epreuves={};ouvrirEpreuve('muscleup');out.vide=[fiche.ms.h.join(),fiche.ms.f.join()];saveFiche();out.mu=Object.keys(data.lib.epreuves.muscleup.marks);fiche.ms.h=['','','','2','12',''];saveFiche();out.mu2=data.lib.epreuves.muscleup.marks.h;
    data.lib.epreuves=keep;fiche=null;drawEpreuves();return out;});
- assert.deepEqual(prop,{f:[118,148,194,600,1200,5400],deduit:'f',lest:[-5,3,10,20,38,50],saved:['h'],suit:true,ancien:[47,32,4,null],vide:[',1,3,10,18,25',',,,1,4,10'],mu:[],mu2:[null,null,null,2,12,22]});
+ assert.deepEqual(prop,{f:[140,220,360,600,1200,2880],deduit:'f',lest:[-5,3,10,20,38,50],saved:['h'],suit:true,ancien:[47,32,4,null],vide:[',1,3,10,18,25',',,,1,4,10'],mu:[],mu2:[null,null,null,2,12,22]});
  // l'épaulé est masqué au départ : l'explosivité repose sur trois épreuves
  assert.deepEqual(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='explosivite').list.map(x=>x.t.id)),['detente','longueur','triple']);
  // la toile s'arrête à S ; un Z la dépasse, au-delà du nom de l'axe, et le dessin s'agrandit pour le montrer

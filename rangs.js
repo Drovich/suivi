@@ -4,7 +4,6 @@
 const RANGS = ['E', 'D', 'C', 'B', 'A', 'S', 'Z'];
 // Un seuil par rang à partir de D : il bat environ 20, 40, 60, 80, 96 puis 99,6 % des pratiquants. Ici, sa place sur une courbe normale.
 const ECARTS = [-0.8416, -0.2533, 0.2533, 0.8416, 1.7507, 2.6521];
-const TOPS = ['top 80 %', 'top 60 %', 'top 40 %', 'top 20 %', 'top 4 %', 'top 0,4 %'];
 const AXES0 = {
   force: { id: 'force', name: 'Force', vie: 12 },
   explosivite: { id: 'explosivite', name: 'Explosivité', vie: 12 },
@@ -24,10 +23,10 @@ const TEMPS = ['chrono', 'tenue'];
 const TOUS = [0, 1, 2, 3, 4, 5];
 const SPRINT = 'Repères réglés à la main chez les hommes : 12 s au 100 m et 54,4 s au 400 m pour S, 12,8 s et 59 s encore dans B. Les quatre distances sont mises au même niveau par les points World Athletics. Z et seuils femmes : estimés.';
 const EPREUVES0 = {
-  couche: { auto: 'muscu|Développé couché', name: 'Développé couché', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level jusqu’à S. Z : niveau national, environ 830 kg au total des trois mouvements (hommes) ou 515 kg (femmes).', marks: { h: [70, 87.5, 102.5, 120, 160, 200], f: [32.5, 45, 55, 67.5, 97.5, 115] } },
+  couche: { auto: 'muscu|Développé couché', name: 'Développé couché', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level jusqu’à S. Z : niveau national, environ 830 kg au total des trois mouvements (hommes) ou 515 kg (femmes).', marks: { h: [70, 87.5, 102.5, 120, 160, 200], f: [32.5, 45, 55, 67.5, 97.5, 120] } },
   terre: { auto: 'muscu|Soulevé de terre', name: 'Soulevé de terre', axis: 'force', unit: 'kg', approx: [5], src: 'Calé sur les compétiteurs français (OpenPowerlifting) jusqu’à A. S : bat 96 % des pratiquants (Strength Level). Z : niveau national, environ 830 kg au total des trois mouvements (hommes) ou 515 kg (femmes).', marks: { h: [112.5, 140, 162.5, 192.5, 260, 330], f: [62.5, 85, 102.5, 120, 165, 210] } },
   squat: { auto: 'muscu|Squat', name: 'Squat', axis: 'force', unit: 'kg', approx: [5], src: 'Calé sur les compétiteurs français (OpenPowerlifting) jusqu’à A. S : bat 96 % des pratiquants (Strength Level). Z : niveau national, environ 830 kg au total des trois mouvements (hommes) ou 515 kg (femmes).', marks: { h: [95, 115, 132.5, 160, 225, 300], f: [52.5, 67.5, 80, 95, 142.5, 190] } },
-  militaire: { coef: 0.5, auto: 'muscu|Développé militaire', name: 'Développé militaire', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level. Z estimé : deux tiers du développé couché, 60 % pour les femmes.', marks: { h: [45, 55, 65, 80, 105, 130], f: [20, 27.5, 35, 42.5, 60, 70] } },
+  militaire: { coef: 0.5, auto: 'muscu|Développé militaire', name: 'Développé militaire', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level. Z estimé : deux tiers du développé couché, 60 % pour les femmes.', marks: { h: [45, 55, 65, 80, 105, 130], f: [20, 27.5, 35, 42.5, 60, 72.5] } },
   lestee: { name: 'Traction lestée', axis: 'force', unit: 'lest', auto: 'tractions', approx: [5], src: 'Strength Level, pour 80 kg de poids de corps (hommes) ou 65 kg (femmes). Z estimé, proche des records par catégorie.', marks: { h: [13, 25, 34, 47.5, 72.5, 90], f: [-5, 3, 10, 20, 37.5, 50] } },
   detente: { name: 'Détente verticale', axis: 'explosivite', unit: 'cm', tous: true, approx: [4, 5], age: 'detente', src: 'Recrues de police mesurées aux États-Unis, sportives ou non. S et Z estimés. Mesure : écart entre ta main bras levé, pieds à plat, et le point touché en sautant avec élan des bras. Une appli ou un tapis de saut donne quelques centimètres de moins.', marks: { h: [47, 53, 58, 64, 79, 90], f: [32, 38, 43, 48, 63, 73] } },
   longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', approx: [4, 5], age: 'longueur', src: 'Enquête nationale japonaise 2025, adultes de 20 à 39 ans qui font du sport au moins 3 fois par semaine : 224 cm de moyenne (hommes), 171 cm (femmes). S et Z estimés.', marks: { h: [203, 218, 231, 245, 283, 310], f: [151, 165, 177, 191, 226, 257] } },
@@ -44,11 +43,11 @@ const EPREUVES0 = {
   marathon: { name: 'Marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level jusqu’à A. S : bat 96 % des coureurs. Z : entre régional et national, autour de l’Interrégional 1 de la FFA.', marks: { h: [15750, 14079, 12797, 11491, 9900, 8640], f: [18170, 16336, 14906, 13419, 11550, 9930] } },
   tractions: { coef: 1.5, name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [3, 5], age: 'tractions', src: 'Arscorpus : D, C, B et S commencent à leurs niveaux « faible », « moyenne », « bonne » et « excellente », A est à mi-chemin. Z estimé. Leur test se fait en supination.', marks: { h: [5, 10, 20, 28, 40, 50], f: [2, 5, 10, 14, 20, 32] } },
   pompes: { coef: 1.5, name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [3, 5], age: 'pompes', src: 'Arscorpus : D, C, B et S commencent à leurs niveaux « faible », « moyenne », « bonne » et « excellente », A est à mi-chemin. Z estimé.', marks: { h: [10, 20, 40, 55, 75, 130], f: [5, 11, 26, 36, 50, 80] } },
-  squats: { coef: 0.5, auto: 'muscu|Squat au poids du corps', name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [3, 5], age: 'squats', src: 'Arscorpus : D, C, B et S commencent à leurs niveaux « faible », « moyenne », « bonne » et « excellente », A est à mi-chemin. Z estimé. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [20, 50, 100, 140, 200, 300], f: [20, 50, 100, 140, 200, 300] } },
+  squats: { coef: 0.5, auto: 'muscu|Squat au poids du corps', name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [3, 5], age: 'squats', src: 'Arscorpus : D, C, B et S commencent à leurs niveaux « faible », « moyenne », « bonne » et « excellente », A est à mi-chemin. Z estimé. Même table pour les hommes et les femmes. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [20, 50, 100, 140, 200, 300], f: [20, 50, 100, 140, 200, 300] } },
   dips: { coef: 1.5, auto: 'muscu|Dips', age: 'dips', name: 'Dips', axis: 'maitrise', unit: 'reps', approx: TOUS, src: 'Strength Level, ajusté comme les pompes et les tractions l’ont été sur Arscorpus. Z estimé.', marks: { h: [6, 12, 25, 34, 46, 65], f: [2, 6, 14, 20, 30, 45] } },
   muscleup: { coef: 1.5, auto: 'muscu|Muscle-up', age: 'tractions', name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Repères réglés à la main de C à S ; Z estimé. Zéro ne donne pas de rang. Femmes : calé sur les tractions, 97 % des pratiquantes de HIFT d’une étude n’en font aucun en strict.', marks: { h: [null, 1, 3, 10, 18, 25], f: [null, null, null, 1, 4, 10] } },
   pistol: { auto: 'muscu|Pistol squat', age: 'squats', name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: TOUS, src: 'Strength Level, ajusté comme les pompes et les tractions l’ont été sur Arscorpus. Z estimé. Compte ta jambe la plus faible.', marks: { h: [3, 7, 16, 25, 38, 55], f: [2, 6, 13, 18, 26, 42] } },
-  gainage: { coef: 0.5, auto: 'muscu|Gainage sur les avant-bras', name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [3, 4, 5], src: 'D à B : étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.). A, S et Z choisis, sans mesure.', marks: { h: [84, 117, 140, 450, 900, 3600], f: [59, 74, 97, 300, 600, 2700] } },
+  gainage: { coef: 0.5, auto: 'muscu|Gainage sur les avant-bras', name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: TOUS, src: 'Choisi à la main, par pas réguliers, un peu au-dessus d’une étude de 2014 sur 471 étudiants (Strand et coll.).', marks: { h: [100, 160, 255, 420, 840, 2100], f: [70, 110, 180, 300, 600, 1440] } },
   unbras: { coef: 0.5, age: 'tractions', name: 'Traction à un bras', axis: 'maitrise', unit: 'reps', approx: TOUS, src: 'Choisi, sans norme : une répétition vaut déjà un S (hommes) ou un Z (femmes), et zéro ne donne pas de rang. Compte ton bras le plus faible, sans élan ni aide.', marks: { h: [null, null, null, null, 1, 5], f: [null, null, null, null, null, 1] } },
 };
 for (const id in EPREUVES0) EPREUVES0[id].id = id;
@@ -141,14 +140,6 @@ function cote(t, v) {
 }
 const etage = c => Math.min(6, Math.floor(c + 1e-9));
 const rangDe = c => RANGS[etage(c)];
-// Part des pratiquants battue, en %, pour une cote.
-function partCote(c) {
-  if (c < 1) return c * 20;
-  if (c >= 6) return 99.6;
-  const i = etage(c) - 1;
-  return gauss(ECARTS[i] + (c - 1 - i) * (ECARTS[i + 1] - ECARTS[i])) * 100;
-}
-
 /* ---------- perfs ---------- */
 const exoDe = t => { const at = (t.auto || '').indexOf('|'); return at < 0 ? [] : [t.auto.slice(0, at), t.auto.slice(at + 1)]; };
 // La meilleure série d'un exercice dans une séance, dans l'unité de l'épreuve.
@@ -233,12 +224,22 @@ const moyenne = (list, w) => { const sum = list.reduce((n, x) => n + w(x), 0); r
 // 60 % d'épreuves récentes suffisent ; au-delà, on gagne jusqu'à 10 % de plus.
 // Le poids d'une épreuve dans son axe : 1 par défaut.
 const coefDe = t => t?.coef || 1;
+// Le rang global : une moyenne exigeante, où un point faible coûte plus qu'un point fort ne rapporte, plus un bonus d'athlète complet.
+// Le bonus vaut un rang si tous les axes sont sûrs : D partout donne C, et ainsi de suite. Il grandit avec le niveau jusqu'à D, pour rester continu.
+// EXIGENCE : plus il est petit, plus un point faible pèse. À 1,25, la moitié des gens sont sous B et un sur cinq atteint A, comme pour une épreuve.
+const EXIGENCE = 1.25;
+function rangGlobal(list, du) { // list : [{ c, p }], p de 0 à 1 selon la confiance ; du : le nombre d'axes attendus
+  const sum = list.reduce((n, x) => n + x.p, 0);
+  if (!sum) return { c: null, bonus: 0 };
+  const base = -EXIGENCE * Math.log(list.reduce((n, x) => n + x.p * Math.exp(-x.c / EXIGENCE), 0) / sum), bonus = Math.min(1, Math.max(0, base)) * sum / du;
+  return { c: Math.min(6.99, Math.max(0, base) + bonus), bonus };
+}
 function confiance(list) {
   if (!list.length) return 0;
   const total = list.reduce((n, y) => n + coefDe(y.t), 0), need = Math.max(total / list.length, PART_UTILE * total), x = list.reduce((n, y) => n + y.f * coefDe(y.t), 0) / need;
   return x <= 1 ? x : 1 + 0.1 * Math.min(1, (x - 1) / (1 / PART_UTILE - 1));
 }
-// Le bilan : un axe est la moyenne de ses épreuves, pesée par leur fraîcheur ; le rang global celle des axes, pesée par leur confiance.
+// Le bilan : un axe est la moyenne de ses épreuves, pesée par leur fraîcheur ; le rang global part des axes, pesés par leur confiance.
 function bilan() {
   const tests = epreuveIds().map(epreuveDef).filter(t => !t.off);
   const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
@@ -247,7 +248,7 @@ function bilan() {
     return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c) * coefDe(x.t)), conf: done.length ? confiance(list) : 0 };
   });
   const due = axes.filter(x => !x.a.apart && x.list.length), got = due.filter(x => x.c != null);
-  return { axes, due: due.length, got: got.length, c: moyenne(got, x => Math.sqrt(x.conf) * poids(x.c)), conf: due.length ? due.reduce((n, x) => n + x.conf, 0) / due.length : 0 };
+  return { axes, due: due.length, got: got.length, ...rangGlobal(got.map(x => ({ c: x.c, p: Math.sqrt(Math.min(1, x.conf)) })), due.length), conf: due.length ? due.reduce((n, x) => n + x.conf, 0) / due.length : 0 };
 }
 
 /* ---------- écrire et lire une valeur ---------- */
