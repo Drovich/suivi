@@ -1,10 +1,10 @@
 'use strict';
 /* ---------- rangs : d'une performance à un rang, épreuve par épreuve ---------- */
-// E : les 20 % du bas, puis un rang tous les 20 %. A va jusqu'au top 1 %, S au-delà, Z est l'élite mondiale.
+// E : les 20 % du bas, puis un rang tous les 20 %. A va jusqu'au top 3 %, S au-delà, Z est l'élite.
 const RANGS = ['E', 'D', 'C', 'B', 'A', 'S', 'Z'];
-// Un seuil par rang à partir de D : il bat 20, 40, 60, 80, 99 puis 99,99 % des pratiquants. Ici, sa place sur une courbe normale.
-const ECARTS = [-0.8416, -0.2533, 0.2533, 0.8416, 2.3263, 3.719];
-const TOPS = ['top 80 %', 'top 60 %', 'top 40 %', 'top 20 %', 'top 1 %', 'élite'];
+// Un seuil par rang à partir de D : il bat environ 20, 40, 60, 80, 97 puis 99,7 % des pratiquants. Ici, sa place sur une courbe normale.
+const ECARTS = [-0.8416, -0.2533, 0.2533, 0.8416, 1.8808, 2.7478];
+const TOPS = ['top 80 %', 'top 60 %', 'top 40 %', 'top 20 %', 'top 3 %', 'élite'];
 const AXES0 = {
   force: { id: 'force', name: 'Force', vie: 12 },
   explosivite: { id: 'explosivite', name: 'Explosivité', vie: 12 },
@@ -20,40 +20,53 @@ const UNITES = {
 };
 const TEMPS = ['chrono', 'tenue'];
 // Deux barèmes, h et f, sans tenir compte du poids ni de l'âge. approx : rangs dont le seuil est estimé.
-const TOUS = [0, 1, 2, 3, 4, 5], MILLE = 'Strength Level (S : leur niveau « Élite »). Z : environ le 1 000e mondial, toutes catégories (OpenPowerlifting).';
-const SPRINT = 'Calé sur 210 étudiants en sport chronométrés (100 m : 13,26 s de moyenne ; 400 m : 68,9 s), ralentis de 5 % : ils courent plus vite que la moyenne des gens qui s’entraînent. Femmes et 60 m : estimés.';
+// null en tête : trop peu de gens y arrivent pour départager ces rangs. Sous le premier seuil écrit, pas de rang.
+const TOUS = [0, 1, 2, 3, 4, 5];
+const SPRINT = 'A : sprints mis au même niveau entre eux par les points World Athletics. S : niveau Régional 1 de la FFA. Le reste suit la courbe du 5 km : plus on va vite, moins il faut gagner de temps.';
 const EPREUVES0 = {
-  couche: { auto: 'muscu|Développé couché', name: 'Développé couché', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [70, 87.5, 105, 127.5, 160, 247.5], f: [32.5, 45, 57.5, 72.5, 97.5, 120] } },
-  terre: { auto: 'muscu|Soulevé de terre', name: 'Soulevé de terre', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [112.5, 142.5, 167.5, 202.5, 252.5, 355], f: [62.5, 82.5, 100, 125, 160, 215] } },
-  squat: { auto: 'muscu|Squat', name: 'Squat', axis: 'force', unit: 'kg', src: MILLE, marks: { h: [95, 120, 145, 172.5, 217.5, 337.5], f: [52.5, 67.5, 85, 105, 137.5, 197.5] } },
-  militaire: { coef: 0.5, auto: 'muscu|Développé militaire', name: 'Développé militaire', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [45, 57.5, 67.5, 85, 107.5, 165], f: [20, 30, 37.5, 45, 60, 100] } },
-  lestee: { name: 'Traction lestée', axis: 'force', unit: 'lest', auto: 'tractions', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Z : niveau des championnats du monde.', marks: { h: [13, 26, 37, 52, 73, 90], f: [-5, 4, 12, 23, 38, 50] } },
-  detente: { name: 'Détente verticale', axis: 'explosivite', unit: 'cm', tous: true, approx: [4, 5], age: 'detente', src: 'Moyenne de deux tables d’adultes sportifs ou non, de 20 à 39 ans (Eurofit et norme canadienne). Mesure : écart entre ta main bras levé, pieds à plat, et le point touché en sautant avec élan des bras. Une appli ou un tapis de saut donne quelques centimètres de moins.', marks: { h: [41, 47, 52, 57, 69, 90], f: [30, 34, 37, 42, 50, 64] } },
-  longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', approx: [4, 5], age: 'longueur', src: 'Enquête nationale japonaise 2025, adultes de 20 à 39 ans qui font du sport au moins 3 fois par semaine : 224 cm de moyenne (hommes), 171 cm (femmes).', marks: { h: [203, 218, 231, 245, 283, 330], f: [151, 165, 177, 191, 226, 265] } },
-  triple: { coef: 0.5, name: 'Triple bond sans élan', axis: 'explosivite', unit: 'cm', approx: TOUS, age: 'longueur', src: 'Estimé à partir du saut en longueur sans élan et de repères d’entraîneurs.', marks: { h: [570, 620, 670, 725, 860, 1040], f: [425, 470, 510, 565, 690, 835] } },
+  couche: { auto: 'muscu|Développé couché', name: 'Développé couché', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level jusqu’à S. Z : total demandé pour les Mondiaux, moins de 105 kg (hommes) ou 84 kg (femmes). S femmes : niveau national des compétitrices.', marks: { h: [70, 87.5, 102.5, 120, 160, 220], f: [32.5, 45, 55, 67.5, 87.5, 130] } },
+  terre: { auto: 'muscu|Soulevé de terre', name: 'Soulevé de terre', axis: 'force', unit: 'kg', approx: [5], src: 'Calé sur les compétiteurs français (OpenPowerlifting). S : niveau régional à national. Z : total demandé pour les Mondiaux, moins de 105 kg (hommes) ou 84 kg (femmes).', marks: { h: [112.5, 140, 162.5, 192.5, 275, 360], f: [62.5, 85, 102.5, 120, 177.5, 230] } },
+  squat: { auto: 'muscu|Squat', name: 'Squat', axis: 'force', unit: 'kg', approx: [5], src: 'Calé sur les compétiteurs français (OpenPowerlifting). S : niveau régional à national. Z : total demandé pour les Mondiaux, moins de 105 kg (hommes) ou 84 kg (femmes).', marks: { h: [95, 115, 132.5, 160, 245, 330], f: [52.5, 67.5, 80, 95, 155, 210] } },
+  militaire: { coef: 0.5, auto: 'muscu|Développé militaire', name: 'Développé militaire', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level. Z estimé : deux tiers du développé couché, 60 % pour les femmes.', marks: { h: [45, 55, 65, 80, 105, 145], f: [20, 27.5, 35, 42.5, 52.5, 77.5] } },
+  lestee: { name: 'Traction lestée', axis: 'force', unit: 'lest', auto: 'tractions', approx: [5], src: 'Strength Level, pour 80 kg de poids de corps (hommes) ou 65 kg (femmes). Z estimé, proche des records par catégorie.', marks: { h: [13, 25, 34, 47.5, 72.5, 90], f: [-5, 3, 10, 20, 37.5, 50] } },
+  detente: { name: 'Détente verticale', axis: 'explosivite', unit: 'cm', tous: true, approx: [4, 5], age: 'detente', src: 'Recrues de police mesurées aux États-Unis, sportives ou non. S et Z estimés. Mesure : écart entre ta main bras levé, pieds à plat, et le point touché en sautant avec élan des bras. Une appli ou un tapis de saut donne quelques centimètres de moins.', marks: { h: [47, 53, 58, 64, 79, 95], f: [32, 38, 43, 48, 63, 76] } },
+  longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', approx: [4, 5], age: 'longueur', src: 'Enquête nationale japonaise 2025, adultes de 20 à 39 ans qui font du sport au moins 3 fois par semaine : 224 cm de moyenne (hommes), 171 cm (femmes). S et Z estimés.', marks: { h: [203, 218, 231, 245, 283, 320], f: [151, 165, 177, 191, 226, 265] } },
+  triple: { coef: 0.5, name: 'Triple bond sans élan', axis: 'explosivite', unit: 'cm', approx: TOUS, age: 'longueur', src: 'Estimé à partir du saut en longueur sans élan et de repères d’entraîneurs.', marks: { h: [570, 620, 670, 725, 840, 950], f: [425, 470, 510, 565, 690, 780] } },
   epaule: { off: true, auto: 'muscu|Épaulé debout', age: 'puissance', name: 'Épaulé debout (power clean)', axis: 'explosivite', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [65, 80, 95, 112.5, 140, 210], f: [40, 50, 57.5, 70, 85, 130] } },
-  m60: { name: '60 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [9.3, 8.9, 8.6, 8.2, 7.4, 6.7], f: [10.4, 10, 9.6, 9.2, 8.3, 7.4] } },
-  m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [14.9, 14.2, 13.7, 13.1, 11.6, 10.3], f: [17, 16.3, 15.7, 14.9, 13.1, 11.5] } },
-  m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [32.3, 30.8, 29.5, 28, 24.3, 20.8], f: [37, 35.2, 33.7, 31.9, 27.6, 23.6] } },
-  m400: { coef: 0.5, name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [79, 74.5, 71, 66.5, 56.5, 46.5], f: [92, 87, 83, 78, 66, 53] } },
-  km1: { coef: 0.5, name: '1 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [230, 207, 190, 173, 157, 143], f: [276, 247, 225, 205, 184, 167] } },
-  km5: { name: '5 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : environ le 1 000e mondial de l’année.', marks: { h: [1578, 1426, 1308, 1186, 1050, 840], f: [1908, 1720, 1572, 1418, 1242, 985] } },
-  km10: { coef: 1.5, name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »). Z : aligné sur celui du 5 km.', marks: { h: [3374, 3048, 2793, 2525, 2220, 1770], f: [3906, 3534, 3245, 2944, 2606, 2080] } },
-  semi: { name: 'Semi-marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [7361, 6653, 6108, 5550, 4934, 3840], f: [8515, 7720, 7105, 6470, 5763, 4560] } },
-  marathon: { name: 'Marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level (S : leur niveau « Élite »).', marks: { h: [15750, 14079, 12797, 11491, 10062, 8100], f: [18170, 16336, 14906, 13419, 11748, 9420] } },
-  tractions: { coef: 1.5, name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'tractions', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge.', marks: { h: [7, 11, 15, 22, 36, 50], f: [1, 4, 8, 13, 21, 35] } },
-  pompes: { coef: 1.5, name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], age: 'pompes', src: 'Strength Level (S : leur niveau « Élite »). Effet de l’âge : Arscorpus.', marks: { h: [19, 33, 46, 62, 87, 150], f: [7, 15, 22, 31, 47, 90] } },
-  squats: { coef: 0.5, auto: 'muscu|Squat au poids du corps', name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [4, 5], age: 'squats', src: 'Strength Level, et Arscorpus pour S et pour l’effet de l’âge. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [23, 42, 64, 92, 170, 400], f: [12, 29, 47, 72, 145, 330] } },
-  dips: { coef: 1.5, auto: 'muscu|Dips', age: 'dips', name: 'Dips', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [10, 17, 23, 31, 43, 75], f: [1, 7, 12, 18, 29, 57] } },
-  muscleup: { coef: 1.5, auto: 'muscu|Muscle-up', age: 'tractions', name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »), parmi les gens qui en notent : c’est un barème exigeant.', marks: { h: [1, 5, 8, 11, 17, 30], f: [1, 3, 6, 9, 13, 22] } },
-  pistol: { auto: 'muscu|Pistol squat', age: 'squats', name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level (S : leur niveau « Élite »). Compte ta jambe la plus faible.', marks: { h: [4, 10, 15, 23, 35, 65], f: [2, 7, 11, 15, 24, 47] } },
-  gainage: { coef: 0.5, auto: 'muscu|Gainage sur les avant-bras', name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [4, 5], src: 'Étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.).', marks: { h: [79, 97, 122, 157, 310, 600], f: [48, 63, 84, 108, 225, 480] } },
+  m60: { name: '60 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [10.05, 9.45, 9, 8.5, 7.6, 7.15], f: [11.7, 10.9, 10.25, 9.6, 8.4, 7.75] } },
+  m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [15.7, 14.7, 13.9, 13.1, 11.6, 10.85], f: [18, 16.85, 15.9, 14.9, 13.1, 12.1] } },
+  m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [33.4, 31.1, 29.2, 27.2, 23.7, 21.9], f: [39.3, 36.5, 34.3, 31.9, 27.7, 25.4] } },
+  m400: { coef: 0.5, name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [72.5, 68, 64.5, 61, 54.4, 51], f: [89, 83, 78, 73, 64, 59] } },
+  km1: { coef: 0.5, name: '1 km', axis: 'endurance', unit: 'chrono', approx: TOUS, src: 'A : même niveau que le 5 km selon les points World Athletics. S : niveau Régional 1 de la FFA. Le reste suit la courbe du 5 km.', marks: { h: [260, 235, 215, 195, 161, 145], f: [294, 269, 249, 228, 192, 173] } },
+  km5: { name: '5 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level jusqu’à A. S : niveau Régional 1 de la FFA. Z : même rareté que les Z de force et de répétitions.', marks: { h: [1578, 1426, 1308, 1186, 980, 880], f: [1908, 1720, 1572, 1418, 1160, 1025] } },
+  km10: { coef: 1.5, name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level jusqu’à A. S : niveau Régional 1 de la FFA (femmes : 98 % des coureuses). Z : même rareté que les Z de force et de répétitions.', marks: { h: [3374, 3048, 2793, 2525, 2100, 1845], f: [3906, 3534, 3245, 2944, 2460, 2175] } },
+  semi: { name: 'Semi-marathon', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level jusqu’à A. S : niveau Régional 1 de la FFA (femmes : 98 % des coureuses). Z : même rareté que les Z de force et de répétitions.', marks: { h: [7361, 6653, 6108, 5550, 4650, 4140], f: [8515, 7720, 7105, 6470, 5430, 4830] } },
+  marathon: { name: 'Marathon', axis: 'endurance', unit: 'chrono', approx: [4, 5], src: 'Running Level jusqu’à A. S : 98 % des coureurs. Z : même rareté que les Z de force et de répétitions.', marks: { h: [15750, 14079, 12797, 11491, 9480, 8400], f: [18170, 16336, 14906, 13419, 11040, 9780] } },
+  tractions: { coef: 1.5, name: 'Tractions', axis: 'maitrise', unit: 'reps', approx: [5], age: 'tractions', src: 'Strength Level. Z estimé. Effet de l’âge : Arscorpus.', marks: { h: [7, 11, 14, 19, 30, 50], f: [1, 4, 7, 11, 17, 35] } },
+  pompes: { coef: 1.5, name: 'Pompes', axis: 'maitrise', unit: 'reps', approx: [5], age: 'pompes', src: 'Strength Level. Z estimé. Effet de l’âge : Arscorpus.', marks: { h: [19, 32, 42, 57, 87, 150], f: [7, 14, 20, 28, 47, 90] } },
+  squats: { coef: 0.5, auto: 'muscu|Squat au poids du corps', name: 'Squats au poids du corps', axis: 'maitrise', unit: 'reps', approx: [5], age: 'squats', src: 'Strength Level. Z estimé. Effet de l’âge : Arscorpus. Sans pause, cuisses au moins à l’horizontale.', marks: { h: [23, 43, 60, 84, 140, 400], f: [12, 29, 43, 65, 130, 330] } },
+  dips: { coef: 1.5, auto: 'muscu|Dips', age: 'dips', name: 'Dips', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level. Z estimé.', marks: { h: [10, 16, 22, 29, 43, 75], f: [1, 6, 10, 16, 23, 45] } },
+  muscleup: { coef: 1.5, auto: 'muscu|Muscle-up', age: 'tractions', name: 'Muscle-ups', axis: 'maitrise', unit: 'reps', approx: [4, 5], src: 'Une étude sur des pratiquants de HIFT : 82 % des hommes et 97 % des femmes n’en font aucun en strict. Une seule répétition vaut donc déjà un A (hommes) ou un S (femmes), et zéro ne donne pas de rang. S hommes et Z estimés.', marks: { h: [null, null, null, 1, 10, 25], f: [null, null, null, null, 1, 10] } },
+  pistol: { auto: 'muscu|Pistol squat', age: 'squats', name: 'Pistol squats', axis: 'maitrise', unit: 'reps', approx: [5], src: 'Strength Level. Z estimé. Compte ta jambe la plus faible.', marks: { h: [4, 9, 14, 21, 35, 65], f: [2, 6, 10, 14, 24, 47] } },
+  gainage: { coef: 0.5, auto: 'muscu|Gainage sur les avant-bras', name: 'Gainage sur les avant-bras', axis: 'maitrise', unit: 'tenue', tous: true, approx: [3, 4, 5], src: 'D à B : étude de 2014 sur 471 étudiants, sportifs ou non (Strand et coll.). A, S et Z choisis, sans mesure.', marks: { h: [84, 117, 140, 450, 900, 3600], f: [59, 74, 97, 300, 600, 2700] } },
+  unbras: { coef: 0.5, age: 'tractions', name: 'Traction à un bras', axis: 'maitrise', unit: 'reps', approx: TOUS, src: 'Choisi, sans norme : une répétition vaut déjà un S (hommes) ou un Z (femmes), et zéro ne donne pas de rang. Compte ton bras le plus faible, sans élan ni aide.', marks: { h: [null, null, null, null, 1, 5], f: [null, null, null, null, null, 1] } },
 };
 for (const id in EPREUVES0) EPREUVES0[id].id = id;
 const axeDef = id => ({ ...AXES0[id], ...custom('axes', id) });
 const axeIds = () => allIds('axes', AXES0);
+// Le barème a été refait le 2 janvier 2027 : les seuils modifiés avant, sur une épreuve d'origine, ne s'appliquent plus.
+const BAREME = Date.UTC(2027, 0, 2, 15, 46);
+function reglages(id) {
+  const own = custom('epreuves', id);
+  if (!own?.marks || !EPREUVES0[id] || own.updatedAt >= BAREME) return own;
+  const { marks, guess, ...reste } = own;
+  return reste;
+}
+const premier = m => m.findIndex(v => v != null);
+// Deux seuils voisins dans le mauvais ordre, ou égaux.
+const croise = (a, b, low) => a != null && b != null && (low ? b >= a : b <= a);
 function epreuveDef(id) {
-  const base = EPREUVES0[id], own = custom('epreuves', id), marks = { ...base?.marks, ...own?.marks };
+  const base = EPREUVES0[id], own = reglages(id), marks = { ...base?.marks, ...own?.marks };
   // Barème hommes modifié sur une épreuve d'origine : celui des femmes suit, dans les mêmes proportions, tant qu'il n'est pas réglé à part.
   let deduit;
   if (base && own?.marks?.h && !own.marks.f) { marks.f = reporter(base, own.marks.h, 'h', 'f'); deduit = 'f'; }
@@ -63,10 +76,11 @@ function epreuveDef(id) {
 function reporter(t, change, de, vers) {
   const corps = w => t.unit === 'lest' ? (w === 'f' ? 65 : 80) : 0, low = t.unit === 'chrono', pas = { kg: 0.5, chrono: 0.1 }[t.unit] || 1;
   const out = t.marks[vers].map((v, i) => {
+    if (v == null || change[i] == null || t.marks[de][i] == null) return v;
     const x = (v + corps(vers)) * (change[i] + corps(de)) / (t.marks[de][i] + corps(de)) - corps(vers);
     return t.unit === 'kg' ? Math.round(x * 2) / 2 : low && x < 60 ? Math.round(x * 10) / 10 : Math.round(x);
   });
-  for (let j = 1; j < 6; j++) if (low ? out[j] >= out[j - 1] : out[j] <= out[j - 1]) out[j] = Math.round((out[j - 1] + (low ? -pas : pas)) * 10) / 10;
+  for (let j = 1; j < 6; j++) if (croise(out[j - 1], out[j], low)) out[j] = Math.round((out[j - 1] + (low ? -pas : pas)) * 10) / 10;
   return out;
 }
 const epreuveIds = () => allIds('epreuves', EPREUVES0);
@@ -102,25 +116,26 @@ function seuils(t) {
   const m = t.marks[versus()] || t.marks.h || t.marks.f, k = declin(t);
   if (k === 1) return m;
   const corps = versus() === 'f' ? 65 : 80; // traction lestée : c'est le poids total qui baisse
-  const low = t.unit === 'chrono', out = m.map(v => low ? (v / k < 60 ? Math.round(v / k * 10) / 10 : Math.round(v / k)) : t.unit === 'lest' ? Math.round((v + corps) * k - corps) : t.unit === 'kg' ? Math.round(v * k * 2) / 2 : Math.round(v * k));
+  const low = t.unit === 'chrono', out = m.map(v => v == null ? null : low ? (v / k < 60 ? Math.round(v / k * 10) / 10 : Math.round(v / k)) : t.unit === 'lest' ? Math.round((v + corps) * k - corps) : t.unit === 'kg' ? Math.round(v * k * 2) / 2 : Math.round(v * k));
   // Les petits nombres arrondis ne doivent pas se rejoindre.
   const pas = { reps: 1, lest: 1, tenue: 1, cm: 1, kg: 0.5 }[t.unit] || 0.1;
-  if (t.unit === 'reps') out[0] = Math.max(1, out[0]);
-  for (let j = 1; j < 6; j++) if (low ? out[j] >= out[j - 1] : out[j] <= out[j - 1]) out[j] = Math.round((out[j - 1] + (low ? -pas : pas)) * 10) / 10;
+  if (t.unit === 'reps') out[premier(out)] = Math.max(1, out[premier(out)]);
+  for (let j = 1; j < 6; j++) if (croise(out[j - 1], out[j], low)) out[j] = Math.round((out[j - 1] + (low ? -pas : pas)) * 10) / 10;
   return out;
 }
 // Les seuils affichés avec « ~ » : déduits par l'appli, ou estimés faute de données.
-const flous = t => trancheAge() ? TOUS : t.guess?.[versus()] || (custom('epreuves', t.id)?.marks?.[versus()] ? [] : t.approx || []);
+const flous = t => trancheAge() ? TOUS : t.guess?.[versus()] || (reglages(t.id)?.marks?.[versus()] ? [] : t.approx || []);
 function gauss(z) {
   const t = 1 / (1 + 0.2316419 * Math.abs(z));
   const p = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
   return z > 0 ? 1 - p : p;
 }
-// La cote : 0 à 1 pour E, 1 à 2 pour D… 6 à 7 pour Z. Les moyennes se font sur elle, pas sur les pourcentages.
+// La cote : 0 à 1 pour E, 1 à 2 pour D… 6 à 7 pour Z. null : sous le premier seuil d'une épreuve qui ne départage pas les rangs du bas. Les moyennes se font sur elle, pas sur les pourcentages.
 function cote(t, v) {
-  const m = seuils(t), s = sens(t);
+  const m = seuils(t), s = sens(t), k = premier(m);
+  if (k && s * (v - m[k]) < 0) return null;
   if (s * (v - m[0]) < 0) return Math.min(0.99, gauss(ECARTS[0] + (v - m[0]) / (m[1] - m[0]) * (ECARTS[1] - ECARTS[0])) * 5);
-  let i = 0;
+  let i = k;
   while (i < 5 && s * (v - m[i + 1]) >= 0) i++;
   return i + 1 + (i < 5 ? (v - m[i]) / (m[i + 1] - m[i]) : Math.min(0.99, (v - m[5]) / (m[5] - m[4])));
 }
@@ -129,7 +144,7 @@ const rangDe = c => RANGS[etage(c)];
 // Part des pratiquants battue, en %, pour une cote.
 function partCote(c) {
   if (c < 1) return c * 20;
-  if (c >= 6) return 99.99;
+  if (c >= 6) return 99.7;
   const i = etage(c) - 1;
   return gauss(ECARTS[i] + (c - 1 - i) * (ECARTS[i + 1] - ECARTS[i])) * 100;
 }
@@ -204,10 +219,12 @@ const frais = (date, vie = 12) => reste(days(date, jour || today()) / (365 / 12)
 const finVie = vie => { const m = vie * 3.53; return m < 24 ? Math.round(m) + ' mois' : plain(Math.round(m / 6) / 2) + ' ans'; };
 // Le niveau actuel : la perf la plus récente, plus ce que de meilleures perfs plus vieilles ajoutent, selon leur fraîcheur.
 function niveau(t) {
-  const vie = vieDe(t), list = perfsDe(t).map(p => ({ c: cote(t, p.value), f: frais(p.date, vie) })).sort((a, b) => b.f - a.f || b.c - a.c);
-  if (!list.length) return { c: null, f: 0 };
+  const vie = vieDe(t), all = perfsDe(t).map(p => ({ c: cote(t, p.value), f: frais(p.date, vie) })).sort((a, b) => b.f - a.f || b.c - a.c);
+  // Un essai qui ne donne pas de rang (zéro muscle-up) compte pour la confiance, pas pour la moyenne.
+  const situees = all.filter(p => p.c != null), list = situees.some(p => p.f) ? situees : all;
+  if (!list.length || list[0].c == null) return { c: null, f: list[0]?.f || 0 };
   let { c, f } = list[0], top = c;
-  for (const p of list.slice(1)) if (f && p.c > top) { c += (p.c - top) * p.f / f; top = p.c; }
+  for (const p of list.slice(1)) if (f && p.c != null && p.c > top) { c += (p.c - top) * p.f / f; top = p.c; }
   return { c, f };
 }
 // Plus le rang est haut, plus il pèse : E ×1, B ×1,3, S ×1,5.
@@ -226,8 +243,8 @@ function bilan() {
   const tests = epreuveIds().map(epreuveDef).filter(t => !t.off);
   const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
     const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, record: best ? cote(t, best.value) : null, ...niveau(t) }; });
-    const done = list.filter(x => x.f > 0);
-    return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c) * coefDe(x.t)), conf: confiance(list) };
+    const done = list.filter(x => x.f > 0 && x.c != null);
+    return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c) * coefDe(x.t)), conf: done.length ? confiance(list) : 0 };
   });
   const due = axes.filter(x => !x.a.apart && x.list.length), got = due.filter(x => x.c != null);
   return { axes, due: due.length, got: got.length, c: moyenne(got, x => Math.sqrt(x.conf) * poids(x.c)), conf: due.length ? due.reduce((n, x) => n + x.conf, 0) / due.length : 0 };
@@ -257,11 +274,13 @@ function lire(unit, text) {
 function completer(values, unit) {
   const known = values.map((v, i) => [ECARTS[i], v]).filter(p => p[1] != null);
   const round = v => unit === 'reps' ? Math.round(v) : TEMPS.includes(unit) && v < 60 ? Math.round(v * 10) / 10 : unit === 'kg' ? Math.round(v * 2) / 2 : Math.round(v);
-  return values.map((v, i) => {
+  const out = values.map((v, i) => {
     if (v != null) return v;
     let k = known.findIndex(p => p[0] > ECARTS[i]);
     k = Math.max(1, k < 0 ? known.length - 1 : k);
     const [a, b] = [known[k - 1], known[k]];
     return round(a[1] + (ECARTS[i] - a[0]) / (b[0] - a[0]) * (b[1] - a[1]));
   });
+  // Moins d'une répétition : ce rang ne se départage pas.
+  return unit === 'reps' ? out.map((v, i) => values[i] == null && v < 1 ? null : v) : out;
 }

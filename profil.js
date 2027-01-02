@@ -15,7 +15,7 @@ const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide"
 const barre = c => `<progress max="1" value="${etage(c) === 6 ? 1 : (c - etage(c)).toFixed(3)}"></progress>`;
 // Ce qu'il manque pour le rang suivant.
 function suite(t, v) {
-  const i = etage(cote(t, v));
+  const c = cote(t, v), i = c == null ? premier(seuils(t)) : etage(c);
   if (i === 6) return 'rang maximal';
   const gap = Math.abs(seuils(t)[i] - v), n = TEMPS.includes(t.unit) ? duree(gap) : montre({ unit: t.unit === 'lest' ? 'kg' : t.unit }, gap);
   return t.unit === 'chrono' ? `${n} de moins pour ${RANGS[i + 1]}` : `encore ${n} pour ${RANGS[i + 1]}`;
@@ -85,8 +85,8 @@ function profilHtml(b) {
       <details class="regle"><summary>Comment c’est calculé ?</summary><ul><li>Une perf perd du poids avec l’âge. Elle en perd la moitié en ${esc(b.axes.map(x => `${VIES.find(v => v[0] === vieAxe(x.a.id))?.[1] || vieAxe(x.a.id) + ' mois'} (${(x.a.short || x.a.name).toLowerCase()})`).join(', '))}, et ne compte plus après trois fois et demie ce délai. Ça se change dans « Gérer les épreuves ».</li><li>Une perf récente moins bonne fait baisser le niveau peu à peu, le vieux record s’efface doucement.</li><li>Les bons rangs pèsent un peu plus : ×1,3 pour B, ×1,5 pour S.</li><li>Un axe est sûr à 100 % avec 60 % de ses épreuves faites récemment. En faire plus monte jusqu’à 110 %.</li><li>Un axe plus sûr compte davantage dans le rang global.</li><li>Sous 20 % de confiance, le rang porte un « ? ».</li></ul></details></div>
     ${evolutionHtml(b)}
     ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < REMPLI ? 'prov' : '')}</div>
-      <div class="mut">${x.c == null ? (x.list.some(y => y.best) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
-      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
+      <div class="mut">${x.c == null ? (x.list.some(y => y.record != null) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
+      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${record == null ? '' : barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
       <button type="button" class="ghost small gerer" data-axe="${esc(x.a.id)}">Gérer les épreuves</button></div>`).join('')}`;
 }
 
@@ -105,12 +105,12 @@ function perfForm(t) {
 function baremeHtml(t, c) {
   const m = seuils(t), soft = flous(t), word = t.unit === 'chrono' ? 'ou moins' : 'ou plus';
   return `<table class="bareme">${[6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${c != null && etage(c) === i ? 'ici' : ''}"><td><span class="rang r-${RANGS[i]}">${RANGS[i]}</span></td>
-    <td>${i ? `${soft.includes(i - 1) ? '~' : ''}${esc(montre(t, m[i - 1]))} ${word}` : 'en dessous'}</td><td>${i ? TOPS[i - 1] : 'les 20 % du bas'}</td></tr>`).join('')}</table>`;
+    <td>${i ? m[i - 1] == null ? '–' : `${soft.includes(i - 1) ? '~' : ''}${esc(montre(t, m[i - 1]))} ${word}` : m[0] == null ? '–' : 'en dessous'}</td><td>${m[0] == null ? '' : i ? TOPS[i - 1] : 'les 20 % du bas'}</td></tr>`).join('')}</table>`;
 }
 function epreuveHtml({ t, best, c, f, record }) {
   const tip = indice(t), list = perfsDe(t), top = best && list.find(p => p.value === best.value && p.date === best.date);
   return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b>${coefDe(t) !== 1 ? `<span class="mut"> ×${plain(coefDe(t))}</span>` : ''}<span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c, f)}</span></summary><div class="info">
-    ${best ? `<div>Mieux que ${pourcent(partCote(record))} ${gens(t)}, ${esc(suite(t, best.value))}.</div>${barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
+    ${best ? `<div>${record == null ? `Pas de rang : trop peu de gens y arrivent pour départager les autres. Cette perf ne compte pas dans la moyenne. Il te faut ${esc(suite(t, best.value))}` : `Mieux que ${pourcent(partCote(record))} ${gens(t)}, ${esc(suite(t, best.value))}`}.</div>${record == null ? '' : barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
     ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
@@ -144,12 +144,12 @@ const enregistrer = () => { persist(); render(); drawEpreuves(); sync(); };
 
 /* ---------- fiche d'une épreuve ou d'un axe ---------- */
 const QUI = { h: 'Hommes', f: 'Femmes' };
-const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'élite mondiale'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '99 %', '99,99 %'];
+const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'élite'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '97 %', '99,7 %'];
 const brut = (unit, v) => TEMPS.includes(unit) && v >= 60 ? duree(v) : plain(v);
 // Les seuils à modifier. Ceux que l'appli avait déduits restent vides, pour être recalculés.
 function casesDe(t, who) {
   const m = t.marks?.[who], guess = t.guess?.[who] || [];
-  return TOUS.map(i => m && !guess.includes(i) ? brut(t.unit, m[i]) : '');
+  return TOUS.map(i => m && m[i] != null && !guess.includes(i) ? brut(t.unit, m[i]) : '');
 }
 const COEFS = [['0.5', 'Peu (×0,5)'], ['1', 'Normal (×1)'], ['1.5', 'Plus (×1,5)'], ['2', 'Beaucoup (×2)']];
 function ouvrir(f) {
@@ -181,7 +181,7 @@ function deduits() {
   const other = f.ms[f.who === 'h' ? 'f' : 'h'].map(s => lire(f.unit, s)), ok = l => l.every(v => !Number.isNaN(v)) && l.filter(v => v != null).length > 1;
   const empty = read.every(v => v == null), base = EPREUVES0[f.key]?.marks[f.who];
   const m = ok(read) ? completer(read, f.unit) : empty && base ? base : empty && ok(other) ? completer(other, f.unit) : null;
-  return TOUS.map(i => m ? '~' + brut(f.unit, m[i]) : '');
+  return TOUS.map(i => m && m[i] != null ? '~' + brut(f.unit, m[i]) : '');
 }
 const MESURE = { kg: 'En kilos.', lest: 'En kilos ajoutés à ton poids.', reps: 'En répétitions.', chrono: 'Écris 26:18, ou 58,5 pour des secondes.', tenue: 'Écris 1:30, ou 45 pour des secondes.', cm: 'En centimètres.', nombre: '' };
 function seuilsHtml() {
@@ -245,7 +245,7 @@ function saveFiche() {
     }
     for (const x of f.list) {
       const t = epreuveDef(x.id);
-      if (t.axis !== id || !t.off !== x.on || coefDe(t) !== Number(x.coef)) data.lib.epreuves[x.id] = { ...custom('epreuves', x.id), id: x.id, axis: id, off: !x.on, coef: Number(x.coef), updatedAt: now };
+      if (t.axis !== id || !t.off !== x.on || coefDe(t) !== Number(x.coef)) data.lib.epreuves[x.id] = { ...reglages(x.id), id: x.id, axis: id, off: !x.on, coef: Number(x.coef), updatedAt: now };
     }
     return id;
   }
@@ -257,10 +257,10 @@ function saveFiche() {
     if (read.some(v => Number.isNaN(v))) return no(TEMPS.includes(f.unit) ? 'écris les seuils comme 26:18 ou 58,5.' : 'un des seuils n’est pas un nombre.');
     if (read.filter(v => v != null).length < 2) return no('remplis au moins deux seuils.');
     const all = completer(read, f.unit);
-    if (all.some((v, i) => (i && (down ? v >= all[i - 1] : v <= all[i - 1])) || (TEMPS.includes(f.unit) && v <= 0))) return no(`les seuils doivent ${down ? 'descendre' : 'monter'} de D à Z. Corrige-les, ou remplis-en un de plus.`);
+    if (all.some((v, i) => (i && croise(all[i - 1], v, down)) || (TEMPS.includes(f.unit) && v != null && v <= 0))) return no(`les seuils doivent ${down ? 'descendre' : 'monter'} de D à Z. Corrige-les, ou remplis-en un de plus.`);
     // Des seuils identiques à l'original ne sont pas recopiés : ils suivront ses mises à jour.
     // Un côté jamais modifié à la main non plus : celui des femmes continue de suivre celui des hommes.
-    if (base && !custom('epreuves', f.key)?.marks?.[w] && casesDe(epreuveDef(f.key), w).every((s, i) => s === f.ms[w][i])) continue;
+    if (base && !reglages(f.key)?.marks?.[w] && casesDe(epreuveDef(f.key), w).every((s, i) => s === f.ms[w][i])) continue;
     if (base && all.every((v, i) => v === base.marks[w][i])) continue;
     marks[w] = all; guess[w] = TOUS.filter(i => read[i] == null);
   }
@@ -346,7 +346,7 @@ $('epreuves').addEventListener('submit', ev => {
   if (w == null || (!['lest', 'reps', 'nombre'].includes(t.unit) && !(w > 0))) return fail(timed ? 'Indique un temps.' : 'Indique une valeur supérieure à 0.');
   const id = newId(), value = ['kg', 'lest'].includes(t.unit) ? maxEstime(t, w, r) : w;
   // Une perf d'élite mondiale est le plus souvent une faute de frappe.
-  if (cote(t, value) >= 6 && form.dataset.sur !== String(value)) { form.dataset.sur = value; return fail(`${montre(t, value)}, c’est le niveau de l’élite mondiale. Vérifie, puis appuie encore sur « Ajouter » si c’est bien ça.`); }
+  if (cote(t, value) >= 6 && form.dataset.sur !== String(value)) { form.dataset.sur = value; return fail(`${montre(t, value)}, c’est un niveau d’élite. Vérifie, puis appuie encore sur « Ajouter » si c’est bien ça.`); }
   data.lib.perfs[id] = { id, test: t.id, date: f.date, value, ...(r > 1 ? { w, r } : {}), updatedAt: Date.now() };
   delete saisies[t.id]; epOpen.add(t.id);
   document.activeElement?.blur(); // ferme le clavier, et laisse la liste se redessiner

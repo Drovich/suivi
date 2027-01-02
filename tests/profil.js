@@ -17,14 +17,14 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const calc=await q.evaluate(()=>{
    const out=[];
    for(const who of ['h','f'])for(const id of epreuveIds()){const t=epreuveDef(id),m=t.marks[who];data.lib.plan.bareme={id:'bareme',who};
-     if(m.length!==6||m.some((v,i)=>i&&sens(t)*(v-m[i-1])<=0))out.push(id+' seuils '+who);
-     m.forEach((v,i)=>{if(rangDe(cote(t,v))!==RANGS[i+1])out.push(`${id} ${who} ${v} -> ${rangDe(cote(t,v))}`);if(rangDe(cote(t,v-sens(t)*1e-3))!==RANGS[i])out.push(`${id} ${who} juste sous ${v}`);});
-     let last=-1;for(let k=0;k<=60;k++){const v=m[0]+(m[5]-m[0])*(k/50-.1),c=cote(t,v);if(!(c>last&&c>=0&&c<7))out.push(`${id} ${who} non croissant en ${v}`);last=c;}
+     if(m.length!==6||m[5]==null||m.some((v,i)=>i&&(m[i-1]==null?false:v==null||sens(t)*(v-m[i-1])<=0)))out.push(id+' seuils '+who);
+     m.forEach((v,i)=>{if(v==null)return;if(rangDe(cote(t,v))!==RANGS[i+1])out.push(`${id} ${who} ${v} -> ${rangDe(cote(t,v))}`);const sous=cote(t,v-sens(t)*1e-3);if(i&&m[i-1]==null?sous!==null:rangDe(sous)!==RANGS[i])out.push(`${id} ${who} juste sous ${v}`);});
+     if(m[0]==null)continue;let last=-1;for(let k=0;k<=60;k++){const v=m[0]+(m[5]-m[0])*(k/50-.1),c=cote(t,v);if(!(c>last&&c>=0&&c<7))out.push(`${id} ${who} non croissant en ${v}`);last=c;}
    }
    delete data.lib.plan.bareme;
    return {out,parts:[1,2,3,4,5,6].map(c=>Math.round(partCote(c)*100)/100),epley:[maxEstime({unit:'kg'},100,5),maxEstime({unit:'lest'},10,5),maxEstime({unit:'kg'},80,1)],lus:[lire('chrono','26:18'),lire('chrono','58,5'),lire('chrono','1:02:03'),lire('lest','-5'),lire('kg','')],nan:Number.isNaN(lire('chrono','abc')),dit:[duree(1578),duree(3723),duree(58.5),duree(119.96)]};
  });
- assert.deepEqual(calc.out,[]);assert.deepEqual(await q.evaluate(()=>axeIds().map(a=>epreuveIds().filter(t=>epreuveDef(t).axis===a).length)),[5,4,4,5,7]);assert.deepEqual(calc.parts,[20,40,60,80,99,99.99]);assert.deepEqual(calc.epley,[116.5,25,80]);
+ assert.deepEqual(calc.out,[]);assert.deepEqual(await q.evaluate(()=>axeIds().map(a=>epreuveIds().filter(t=>epreuveDef(t).axis===a).length)),[5,4,4,5,8]);assert.deepEqual(calc.parts,[20,40,60,80,97,99.7]);assert.deepEqual(calc.epley,[116.5,25,80]);
  assert.deepEqual(calc.lus,[1578,58.5,3723,-5,null]);assert(calc.nan);assert.deepEqual(calc.dit,['26:18','1:02:03','58,5 s','2:00']);
  // vide au départ : on entre dans le profil, la barre du bas change, et on en ressort où on était
  await onglet(q,'week');assert.equal(await q.textContent('#rang'),'Rang ?');await q.click('#rang');
@@ -42,9 +42,12 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.equal(await q.textContent('#rang .vague'),'C');assert.equal(await q.textContent('#rang .ask'),'?');assert(await q.evaluate(()=>document.getElementById('rang').classList.contains('prov')));
  await perf('km5',{min:'27',sec:'0'});assert.equal(await rank('km5'),'E');assert((await ep('km5').textContent()).includes('42 s de moins pour D'));
  await perf('km5',{min:'23',sec:'0'});assert.equal(await rank('km5'),'C');assert.equal(await ep('km5').locator('.item').count(),2);
- await perf('detente',{v:'55'});assert.equal(await rank('detente'),'B');
- await perf('m400',{min:'1',sec:'14'});assert.equal(await rank('m400'),'C');
- await perf('tractions',{v:'12'});await perf('muscleup',{v:'0'});assert.equal(await rank('tractions'),'C');assert.equal(await rank('muscleup'),'E');
+ await perf('detente',{v:'55'});assert.equal(await rank('detente'),'C');
+ await perf('m400',{min:'1',sec:'7'});assert.equal(await rank('m400'),'C');
+ await perf('tractions',{v:'12'});await perf('muscleup',{v:'0'});assert.equal(await rank('tractions'),'C');assert.equal(await rank('muscleup'),'–');
+ {const s=await ep('muscleup').textContent();assert(s.includes('Pas de rang')&&s.includes('encore 1 rep pour A')&&!s.includes('trop vieille'),s);}
+ // zéro muscle-up compte pour la confiance, pas pour la moyenne
+ assert.deepEqual(await q.evaluate(()=>{const x=bilan().axes.find(a=>a.a.id==='maitrise'),m=x.list.find(y=>y.t.id==='muscleup');return [x.done,x.c===x.list.find(y=>y.t.id==='tractions').c,m.record,m.f];}),[1,true,null,1]);
  // un temps vide est refusé
  await openEp('m100');await ep('m100').locator('.perf button').click();assert((await ep('m100').textContent()).includes('Indique un temps'));await shot('p1');
  await q.click('#nav-profil [data-tab=profil]');assert(!(await q.textContent('#profil')).includes('provisoire'));assert.equal(await q.locator('.toile .point').count(),5);
@@ -53,7 +56,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.selectOption('#profil [data-bareme=who]','f');assert((await q.textContent('#profil')).includes('des femmes qui s’entraînent'));assert((await q.evaluate(()=>bilan().c))>before+.5);
  await q.reload();assert.equal(await q.evaluate(()=>versus()),'f');await q.click('#rang');await q.selectOption('#profil [data-bareme=who]','h');assert.equal(await q.evaluate(()=>bilan().c),before);
  // la tranche d'âge : plus on est âgé, plus le même résultat vaut cher, et le choix hommes/femmes reste
- const ages=await q.evaluate(()=>{const out=[],keep=data.lib.plan.bareme;for(const who of ['h','f']){let prev={};for(const a of AGES){data.lib.plan.bareme={id:'bareme',who,age:a[0]};for(const id of epreuveIds()){const t=epreuveDef(id),m=seuils(t),s=sens(t);if(m.some(v=>!Number.isFinite(v))||m.some((v,i)=>i&&s*(v-m[i-1])<=0))out.push(`${id} ${who} ${a[0]} ${m}`);if(prev[id]&&(m.some((v,i)=>s*(v-prev[id][i])>1.01)||s*(m[3]-prev[id][3])>0))out.push(`${id} ${who} ${a[0]} pas plus facile : ${m}`);prev[id]=m;}}}data.lib.plan.bareme=keep;return out;});assert.deepEqual(ages,[]);
+ const ages=await q.evaluate(()=>{const out=[],keep=data.lib.plan.bareme;for(const who of ['h','f']){let prev={};for(const a of AGES){data.lib.plan.bareme={id:'bareme',who,age:a[0]};for(const id of epreuveIds()){const t=epreuveDef(id),m=seuils(t),s=sens(t);if(m.some((v,i)=>v==null?m[i-1]!=null:!Number.isFinite(v))||m.some((v,i)=>i&&m[i-1]!=null&&s*(v-m[i-1])<=0))out.push(`${id} ${who} ${a[0]} ${m}`);if(prev[id]&&(m.some((v,i)=>s*(v-prev[id][i])>1.01)||m[3]!=null&&s*(m[3]-prev[id][3])>0))out.push(`${id} ${who} ${a[0]} pas plus facile : ${m}`);prev[id]=m;}}}data.lib.plan.bareme=keep;return out;});assert.deepEqual(ages,[]);
  await q.selectOption('#profil [data-bareme=age]','50');assert((await q.textContent('#profil')).includes('des hommes de 50 à 59 ans'));assert(await q.evaluate(()=>bilan().c)>before+.5);await shot('p10');
  await q.selectOption('#profil [data-bareme=who]','f');assert.deepEqual(await q.evaluate(()=>[versus(),trancheAge()]),['f',2]);await q.reload();assert.deepEqual(await q.evaluate(()=>[versus(),trancheAge()]),['f',2]);
  await q.click('#rang');await q.selectOption('#profil [data-bareme=who]','h');await q.click('#nav-profil [data-tab=epreuves]');await q.selectOption('#epreuves [data-bareme=age]','0');assert.equal(await q.evaluate(()=>bilan().c),before);await q.click('#nav-profil [data-tab=profil]');
@@ -65,7 +68,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('#rang');await q.click('#nav-profil [data-tab=epreuves]');await openEp('pompes');assert.equal(await rank('pompes'),'–');await ep('pompes').locator('[data-compter]').click();assert.equal(await rank('pompes'),'D');
  // heures pour les longues distances, et une perf d'élite demande confirmation
  await openEp('semi');assert.equal(await ep('semi').locator('[name=h]').count(),1);assert.equal(await ep('km5').locator('[name=h]').count(),0);
- await perf('semi',{min:'2',sec:'33'});assert((await ep('semi').textContent()).includes('élite mondiale'));assert.equal(await rank('semi'),'–');await perf('semi',{h:'2',min:'33',sec:'28'});assert.equal(await rank('semi'),'E');await shot('p8');
+ await perf('semi',{min:'2',sec:'33'});assert((await ep('semi').textContent()).includes('niveau d’élite'));assert.equal(await rank('semi'),'–');await perf('semi',{h:'2',min:'33',sec:'28'});assert.equal(await rank('semi'),'E');await shot('p8');
  // fraîcheur et confiance : sans seuil, saturées, jusqu'à 110 %
  const g=await q.evaluate(()=>{const ago=n=>addDays(today(),-n),keep=data.lib.perfs,r=x=>Math.round(x*100)/100,out={};
    const mk=l=>{data.lib.perfs={};l.forEach(([test,value,age],i)=>data.lib.perfs['x'+i]={id:'x'+i,test,value,date:ago(age),updatedAt:i});return bilan();},ax=b=>b.axes.find(a=>a.a.id==='endurance');
@@ -84,10 +87,12 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
  // un côté modifié entraîne l'autre, dans les mêmes proportions, sans rien enregistrer pour lui
- const prop=await q.evaluate(()=>{const keep=data.lib.epreuves,out={};data.lib.epreuves={gainage:{id:'gainage',marks:{h:[158,194,244,314,620,1200]},updatedAt:1}};const t=epreuveDef('gainage');out.f=t.marks.f;out.deduit=t.deduit;
-   data.lib.epreuves={lestee:{id:'lestee',marks:{h:[13,26,37,52,73,90]},updatedAt:1}};out.lest=epreuveDef('lestee').marks.f;
-   ouvrirEpreuve('lestee');fiche.ms.h=['20','30','40','55','75','95'];saveFiche();out.saved=Object.keys(data.lib.epreuves.lestee.marks);out.suit=epreuveDef('lestee').marks.f[0]>-5;data.lib.epreuves=keep;fiche=null;drawEpreuves();return out;});
- assert.deepEqual(prop,{f:[96,126,168,216,450,960],deduit:'f',lest:[-5,4,12,23,38,50],saved:['h'],suit:true});
+ const prop=await q.evaluate(()=>{const keep=data.lib.epreuves,out={};data.lib.epreuves={gainage:{id:'gainage',marks:{h:[168,234,280,900,1800,7200]},updatedAt:Date.now()}};const t=epreuveDef('gainage');out.f=t.marks.f;out.deduit=t.deduit;
+   data.lib.epreuves={lestee:{id:'lestee',marks:{h:[13,25,34,47.5,72.5,90]},updatedAt:Date.now()}};out.lest=epreuveDef('lestee').marks.f;
+   ouvrirEpreuve('lestee');fiche.ms.h=['20','30','40','55','75','95'];saveFiche();out.saved=Object.keys(data.lib.epreuves.lestee.marks);out.suit=epreuveDef('lestee').marks.f[0]>-5;data.lib.epreuves={detente:{id:'detente',off:false,vie:4,marks:{h:[41,49,54,62,73,90]},guess:{h:[]},updatedAt:Date.UTC(2027,0,2,12)}};const d=epreuveDef('detente');out.ancien=[d.marks.h[0],d.marks.f[0],d.vie,d.deduit??null];
+   data.lib.epreuves={};ouvrirEpreuve('muscleup');out.vide=[fiche.ms.h.join(),fiche.ms.f.join()];saveFiche();out.mu=Object.keys(data.lib.epreuves.muscleup.marks);fiche.ms.h=['','','','2','12',''];saveFiche();out.mu2=data.lib.epreuves.muscleup.marks.h;
+   data.lib.epreuves=keep;fiche=null;drawEpreuves();return out;});
+ assert.deepEqual(prop,{f:[118,148,194,600,1200,5400],deduit:'f',lest:[-5,3,10,20,38,50],saved:['h'],suit:true,ancien:[47,32,4,null],vide:[',,,1,10,25',',,,,1,10'],mu:[],mu2:[null,null,null,2,12,20]});
  // l'épaulé est masqué au départ : l'explosivité repose sur trois épreuves
  assert.deepEqual(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='explosivite').list.map(x=>x.t.id)),['detente','longueur','triple']);
  // la toile s'arrête à S ; un Z la dépasse, au-delà du nom de l'axe, et le dessin s'agrandit pour le montrer
@@ -123,10 +128,10 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.fill('#epreuves [data-m="3"]','40');assert.equal(await q.getAttribute('#epreuves [data-m="1"]','placeholder'),'~20,5');await shot('p3');await q.click('#epreuves [data-act=save]');
  assert.equal(await q.inputValue('#epreuves [data-x=name]'),'Poigne');assert((await q.textContent('#epreuves .ligne')).includes('Suspension à une main'));
  await q.selectOption('#epreuves [data-prendre]','squat');await shot('p7');await q.click('#epreuves [data-act=save]');assert.equal(await q.evaluate(()=>epreuveDef('squat').axis!=='force'&&epreuveDef('squat').name),'Squat');
- const id=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Suspension à une main'));assert.deepEqual(await q.evaluate(i=>epreuveDef(i).marks.h,id),[10,20.5,29.5,40,66,91]);
+ const id=await q.evaluate(()=>epreuveIds().find(x=>epreuveDef(x).name==='Suspension à une main'));assert.deepEqual(await q.evaluate(i=>epreuveDef(i).marks.h,id),[10,20.5,29.5,40,58.5,74]);
  // depuis Profil : décocher une épreuve la retire du rang de l'axe, puis on revient à Profil
  await q.click('#nav-profil [data-tab=profil]');await q.click('#profil [data-axe=maitrise]');const mu=q.locator('#epreuves .ligne:has-text("Muscle-ups") input');await mu.uncheck();await q.click('#epreuves [data-act=save]');
- assert(await q.isVisible('#tab-profil'));assert.equal(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='maitrise').list.length),6);
+ assert(await q.isVisible('#tab-profil'));assert.equal(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='maitrise').list.length),7);
  await q.click('#profil [data-axe=maitrise]');await mu.check();await q.click('#epreuves [data-act=save]');await q.click('#nav-profil [data-tab=epreuves]');
  // partir d'un exercice de l'appli : nom et mesure remplis, max mesuré compté
  await q.evaluate(()=>saveMax('bras','Hammer curl',null,'20'));await q.click('#epreuves [data-epdans=force]');await q.selectOption('#epreuves [data-x=auto]','bras|Hammer curl');
