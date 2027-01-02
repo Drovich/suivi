@@ -136,11 +136,26 @@ function meilleureSerie(t, e, name) {
 }
 // Saisies à la main, plus celles que le suivi connaît déjà (tests max de tractions, max mesuré d'un exercice).
 function perfsDe(t) {
-  const own = Object.values(data.lib.perfs).filter(p => !p.deleted && p.test === t.id);
+  const own = Object.values(data.lib.perfs).filter(p => !p.deleted && !p.refus && p.test === t.id);
   let auto = [];
   if (t.auto === 'tractions' && t.unit === 'lest') auto = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.load != null).map(e => ({ date: e.date, value: e.load, auto: 'test max, prise ' + e.grip.toLowerCase() }));
   else if (t.auto && ['kg', 'lest'].includes(t.unit)) auto = maxList(...exoDe(t)).map(v => ({ date: v.date, value: v.value, auto: 'max mesuré de l’exercice' }));
+  auto.push(...recordsSuivi(t, [...own, ...auto]));
   return [...own, ...auto].filter(p => !jour || p.date <= jour).sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+// Les records faits en séance comptent d'office : une série réussie est un minimum prouvé, une moins bonne ne change rien.
+// Seuls les exercices reliés : une course, ou les séries de pompes et de tractions d'un programme, ne sont pas des essais.
+function recordsSuivi(t, deja) {
+  const [cat, name] = exoDe(t), found = [];
+  if (!name) return found;
+  const refus = Object.values(data.lib.perfs).filter(p => !p.deleted && p.refus && p.test === t.id);
+  for (const e of live().filter(e => e.type === cat && !(e.open && e.date === today())).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)) {
+    const v = meilleureSerie(t, e, name);
+    if (!v || refus.some(p => p.date === e.date && p.value === v)) continue;
+    if ([...deja, ...found].some(p => p.date <= e.date && sens(t) * (v - p.value) <= 0)) continue;
+    found.push({ date: e.date, value: v, auto: 'meilleure série en séance', suivi: true });
+  }
+  return found;
 }
 const meilleure = t => perfsDe(t).reduce((best, p) => !best || sens(t) * (p.value - best.value) > 0 ? p : best, null);
 // Une série de plusieurs répétitions donne un max estimé (formule d'Epley), poids du corps compris s'il est soulevé.

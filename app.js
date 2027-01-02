@@ -724,6 +724,7 @@ $('form').onsubmit = ev => {
   }
   data.entries[id] = e; persist(); reset(); render(); sync();
   $('msg').textContent = 'Séance enregistrée.';
+  if ($('records').innerHTML) scrollTo(0, 0);
   setTimeout(() => $('msg').textContent = '', 2500);
 };
 
@@ -906,7 +907,7 @@ function render() {
   if (!conf) renderProg();
   if (!editing && !shown(type)) reset(); else drawTypes();
   if (!$('moves').hidden) fillPickers(type);
-  drawProfil(); drawMatin();
+  drawProfil(); drawMatin(); drawRecords();
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
 $('gear').onclick = () => show(enGestion() ? avant : gere);

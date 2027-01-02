@@ -72,6 +72,22 @@ function cloreAutres(c, id) {
   }
   return pris;
 }
+/* ---------- « c'était ton max ? » ---------- */
+// Un record récent fait en séance, auquel on n'a pas encore répondu.
+const aConfirmer = () => epreuveIds().map(epreuveDef).filter(t => !t.off)
+  .flatMap(t => perfsDe(t).filter(p => p.suivi && days(p.date, today()) <= 14).slice(0, 1).map(p => ({ t, p })));
+function drawRecords() {
+  $('records').innerHTML = aConfirmer().map(({ t, p }) => `<div class="card"><p><b>${esc(t.name)} : ${esc(montre(t, p.value))}</b>${['kg', 'lest'].includes(t.unit) ? ' (max estimé)' : ''}, le ${esc(longDate(p.date))}. C'est compté dans ton profil.</p>
+    <p class="mut">C'était ton max ?</p>
+    <div class="row"><button type="button" data-max="oui" data-t="${esc(t.id)}">Oui, mon max</button><button type="button" class="ghost" data-max="non" data-t="${esc(t.id)}">Non, ne pas compter</button></div></div>`).join('');
+}
+$('records').onclick = ev => {
+  const b = ev.target.closest('button'), found = b && aConfirmer().find(x => x.t.id === b.dataset.t);
+  if (!found) return;
+  const id = newId(), { t, p } = found;
+  data.lib.perfs[id] = { id, test: t.id, date: p.date, value: p.value, refus: b.dataset.max === 'non' || undefined, updatedAt: Date.now() };
+  persist(); render(); sync();
+};
 $('recap').onclick = ev => {
   const b = ev.target.closest('button');
   if (!b) return;
