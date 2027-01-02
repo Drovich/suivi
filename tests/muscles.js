@@ -15,9 +15,14 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // par côté : la moitié du temps effectif ; les groupes visés restent affichés à zéro
  assert.equal(await value('stretch','flechH'),'2,5 min');assert.equal(await value('stretch','ischios'),'2,5 min');assert.equal(await value('stretch','quadri'),'45 s');
  assert.equal(await value('stretch','adduct'),'0 s');
- assert.equal(await value('force','pecs'),'75 s');assert.equal(await value('force','epaules'),'38 s');assert.equal(await row('force','biceps').count(),0);
+ assert.equal(await value('force','pecs'),'75 s');assert.equal(await value('force','epaules'),'38 s');assert.equal(await value('force','biceps'),'0 s');
  await row('stretch','flechH').locator('summary').click();assert(await row('stretch','flechH').locator('.mweeks').isVisible());
- await q.click('#musclebox .mtargets summary');await q.uncheck('#musclebox input[value=adduct]');assert.equal(await row('stretch','adduct').count(),0);
+ await q.click('#musclebox [data-k="m:targets:stretch"] summary');await q.uncheck('#musclebox input[data-g=target-stretch][value=adduct]');assert.equal(await row('stretch','adduct').count(),0);
+ // les prioritaires d'abord, même à zéro ; le temps pondéré par l'intensité au carré
+ const order=await q.$$eval('#musclebox [data-k^="m:force:"]',l=>l.map(e=>e.dataset.k.split(':')[2]));assert(order.indexOf('biceps')<order.indexOf('pecs'),order.join());assert.equal(await value('force','biceps'),'0 s');
+ assert((await row('force','pecs').textContent()).includes('pondéré par l’intensité : 19 s'));
+ await q.click('#musclebox [data-k="m:targets:force"] summary');await q.uncheck('#musclebox input[data-g=target-force][value=biceps]');assert.equal(await row('force','biceps').count(),0);
+ assert.equal(await row('stretch','adduct').count(),0);
  await q.screenshot({path:'/tmp/t/mus.png',fullPage:true});
  // une fiche modifiée recalcule aussi le passé
  await onglet(q,'lib');await q.click('#libcats [data-cat=renfo]');await q.click('#lib summary:has-text("Pompes")');await q.locator('#lib details[open] button:has-text("Modifier")').click();

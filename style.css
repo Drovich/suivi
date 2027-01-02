@@ -228,3 +228,4 @@ header{position:sticky;top:0;padding-top:calc(10px + env(safe-area-inset-top));z
 #zoneplus{margin:10px 0}#zoneplus .row{margin-top:10px;align-items:center}#zoneplus input{margin:0;flex:1;min-width:0}#zoneplus .row button{flex:none}
 svg.defs{position:absolute;width:0;height:0}
 body.bilan #records { display: none; }
+.msous { margin: 10px 0 0; color: var(--mut); font-size: 13px; }
