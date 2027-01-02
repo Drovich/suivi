@@ -159,6 +159,7 @@ $('week').addEventListener('toggle', ev => { if (ev.target.dataset.weekPlan !== 
 $('week').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;
+  if (b.dataset.versprog !== undefined) return show('prog');
   if (b.dataset.plan !== undefined) {
     const x = planItems(todayIndex())[b.dataset.plan];
     reset(); setType(x.type); prefill();
@@ -342,6 +343,7 @@ function closeConf(changed) {
   conf = null;
   if (changed) { persist(); if (!editing) reset(); render(); sync(); }
   if (from.goal) conf = made ? goalType(from.goal, made) : from.goal;
+  if (from.seance) { if (made && shown(made)) { setType(made); prefill(); resume(); } return show('add'); }
   if (from.lib) { if (made && exCats().includes(made)) libCat = made; return show('lib'); }
   renderProg(); scrollTo(0, 0);
 }
@@ -500,6 +502,7 @@ addEventListener('popstate', () => {
   if (!$('nav-profil').hidden) reculer();
   else if (tab === 'prog' && conf) closeConf();
   else if (tab === 'lib' && draft) closeDraft();
+  else if (enGestion()) show(avant);
   else if (tab !== 'add') show('add');
   else if (editing || dirty) {
     reset();

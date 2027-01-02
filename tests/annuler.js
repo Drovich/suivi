@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), onglet = require('./onglet');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
@@ -19,8 +19,8 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const wait=async s=>{now+=s*1000;await q.clock.setFixedTime(now);await q.waitForTimeout(700);};
  const all=()=>q.evaluate(()=>Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>localStorage.getItem(k).includes('"entries"')))).entries).filter(e=>!e.deleted));
  await wait(0);await q.goto('http://localhost:8770/');
- await q.click('[data-tab=set]');await q.fill('#owner','moi');await q.fill('#token','tok');await q.click('#connect');
- await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));await q.click('[data-tab=add]');
+ await onglet(q,'set');await q.fill('#owner','moi');await q.fill('#token','tok');await q.click('#connect');
+ await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));await onglet(q,'add');
  assert(!(await q.isVisible('#drop')),'rien à annuler');
  await q.fill('#sets','5');await q.fill('#reps','4');await q.fill('#load','2');await q.click('.run[data-k="main"] [data-run=done]');
  await wait(30);await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));await wait(30);

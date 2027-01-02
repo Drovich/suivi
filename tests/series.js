@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), onglet = require('./onglet');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
@@ -21,11 +21,11 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('#save');let list=await all();assert.equal(list.length,1,'pas de doublon');assert.equal(list[0].count,25);
  assert.equal(await txt('#serie [data-sets]'),'');assert((await txt('#history')).includes('25 pompes · repos ~1:05'));
  // modifier sans toucher aux totaux garde le détail ; les retaper le remplace
- const edit=async()=>{await q.click('[data-tab=log]');await q.evaluate(()=>document.querySelectorAll('#history details').forEach(d=>d.open=true));await q.click('#history [data-edit]');};
+ const edit=async()=>{await onglet(q,'log');await q.evaluate(()=>document.querySelectorAll('#history details').forEach(d=>d.open=true));await q.click('#history [data-edit]');};
  await edit();await q.click('#save');assert.equal((await all())[0].series.length,3);
  await edit();await q.fill('#preps','40');await q.click('#save');e=(await all())[0];assert(!e.series);assert.equal(e.count,120);
  // saisie classique inchangée
- await q.click('[data-tab=add]');await q.click('[data-type=pompes]');await q.fill('#psets','2');await q.fill('#preps','8');await q.click('#save');
+ await onglet(q,'add');await q.click('[data-type=pompes]');await q.fill('#psets','2');await q.fill('#preps','8');await q.click('#save');
  assert.equal((await all()).filter(x=>x.count===16).length,1);
  assert.deepEqual(errors,[]);console.log('OK series');await br.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});

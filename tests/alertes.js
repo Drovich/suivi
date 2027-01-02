@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), onglet = require('./onglet');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
@@ -25,6 +25,6 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // dans la séance, puis deux appuis au niveau le plus haut
  await put('elbow',[[0,5.5,null]]);await q.click('[data-type=bras]');await q.selectOption('#addex','Hammer curl');assert((await q.textContent('#exlist .mise')).includes('Évite'));await shot('a1');
  const go=q.locator('.run[data-k="0"] [data-run=go]');await go.click();assert.equal((await go.textContent()).trim(),'▶ Je commence');assert((await q.textContent('.run[data-k="0"]')).includes('Appuie encore'));await go.click();assert.equal((await go.textContent()).trim(),'Annuler le départ');
- await q.click('[data-tab=week]');assert((await q.textContent('#week')).includes('médecin du sport'));await shot('a2');
+ await onglet(q,'week');assert((await q.textContent('#week')).includes('médecin du sport'));await shot('a2');
  assert.deepEqual(errors,[]);console.log('OK alertes');await br.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -140,7 +140,7 @@ function perfsDe(t) {
   let auto = [];
   if (t.auto === 'tractions' && t.unit === 'lest') auto = live().filter(e => e.type === 'tractions' && e.kind === 'test' && e.load != null).map(e => ({ date: e.date, value: e.load, auto: 'test max, prise ' + e.grip.toLowerCase() }));
   else if (t.auto && ['kg', 'lest'].includes(t.unit)) auto = maxList(...exoDe(t)).map(v => ({ date: v.date, value: v.value, auto: 'max mesuré de l’exercice' }));
-  return [...own, ...auto].sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
+  return [...own, ...auto].filter(p => !jour || p.date <= jour).sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 const meilleure = t => perfsDe(t).reduce((best, p) => !best || sens(t) * (p.value - best.value) > 0 ? p : best, null);
 // Une série de plusieurs répétitions donne un max estimé (formule d'Epley), poids du corps compris s'il est soulevé.
@@ -171,7 +171,8 @@ const VIES = [[3, '3 mois'], [4, '4 mois'], [6, '6 mois'], [9, '9 mois'], [12, '
 const vieAxe = id => (id && axeDef(id)?.vie) || 12, vieDe = t => t.vie || vieAxe(t.axis);
 // Sans seuil : pour 12 mois, 0,98 à un mois, 0,78 à six mois, 0,5 à un an, 0,14 à deux ans. Sous 1 % (3 fois et demie la durée), plus rien.
 const reste = (mois, vie) => { const f = 0.5 ** ((Math.max(0, mois) / vie) ** 1.5); return f < 0.01 ? 0 : f; };
-const frais = (date, vie = 12) => reste(days(date, today()) / (365 / 12), vie);
+let jour = null; // pour refaire le calcul à une autre date (evolution.js)
+const frais = (date, vie = 12) => reste(days(date, jour || today()) / (365 / 12), vie);
 const finVie = vie => { const m = vie * 3.53; return m < 24 ? Math.round(m) + ' mois' : plain(Math.round(m / 6) / 2) + ' ans'; };
 // Le niveau actuel : la perf la plus récente, plus ce que de meilleures perfs plus vieilles ajoutent, selon leur fraîcheur.
 function niveau(t) {

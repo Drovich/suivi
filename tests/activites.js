@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), onglet = require('./onglet');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=require('path').join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
@@ -16,7 +16,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
   remote=Buffer.from(b.content,'base64').toString();sha++;route.fulfill({status:200,headers:h,body:'{}'});});
  const q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message));q.on('console',m=>{if(m.type()==='error'&&!/40[49]/.test(m.text()))errors.push(m.text())});
  await q.clock.setFixedTime(new Date('2027-01-05T19:00:00'));await q.goto('http://localhost:8765/');
- const tab=t=>q.click(`[data-tab=${t}]`), txt=s=>q.textContent(s), val=(f,i)=>q.inputValue(`#exlist input[data-i="${i}"][data-f="${f}"]`);
+ const tab=t=>onglet(q,t), txt=s=>q.textContent(s), val=(f,i)=>q.inputValue(`#exlist input[data-i="${i}"][data-f="${f}"]`);
  await tab('set');await q.fill('#owner','moi');await q.fill('#token','tok');await q.click('#connect');await q.waitForFunction(()=>document.querySelector('#sync').textContent.startsWith('synchronisé'));
  const zones=async()=>(await q.locator('#zones input').evaluateAll(l=>l.map(e=>e.id)));
  // entrée bloc créée avant tout réglage

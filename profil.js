@@ -29,7 +29,7 @@ function sceau(c, conf) {
 }
 
 /* ---------- la toile ---------- */
-function toile(axes) {
+function toile(axes, avant) {
   const n = axes.length;
   if (n < 3) return '';
   const X = 170, Y = 134, R = 92;
@@ -44,6 +44,7 @@ function toile(axes) {
   };
   return `<svg class="toile" viewBox="0 0 340 ${n % 2 ? 250 : 268}" role="img" aria-label="Toile. ${esc(axes.map(x => `${x.a.name} : ${x.c == null ? 'pas de perf' : rangDe(x.c)}`).join(', '))}">
     ${[1, 2, 3, 4, 5, 6, 7].map(ring).join('')}${axes.map((_, i) => `<path class="grille${axes[i].c == null ? ' absent' : ''}" d="M${X},${Y}L${at(i, 7)}"/>`).join('')}
+    ${avant ? `<polygon class="avant" points="${axes.map((x, i) => at(i, avant.axes.find(y => y.a.id === x.a.id)?.c ?? 0)).join(' ')}"/>` : ''}
     <polygon class="zone" points="${axes.map((x, i) => at(i, x.c ?? 0)).join(' ')}"/>
     ${axes.map((x, i) => x.c == null ? '' : `<circle class="point${x.conf < 0.5 ? ' flou' : ''}" r="3.5" cx="${at(i, x.c).split(',')[0]}" cy="${at(i, x.c).split(',')[1]}"/>`).join('')}
     ${RANGS.map((r, i) => `<text class="cran" x="${X + 3}" y="${(Y - R * (i + 0.5) / 7 + 3).toFixed(1)}">${r}</text>`).join('')}${axes.map(label).join('')}</svg>`;
@@ -65,8 +66,10 @@ function profilHtml(b) {
     ? '<b>Ta toile est vide</b><p class="mut">Ajoute une perf que tu connais déjà. Une seule épreuve par axe suffit pour avoir un rang global.</p><button type="button" data-aller>Ajouter une perf</button>'
     : `<div class="tete">${sceau(b.c, b.conf)}<div><b>Rang global</b><div>${b.conf < DOUTE ? 'À confirmer : pas assez de perfs récentes.' : `En moyenne, mieux que ~${pourcent(partCote(b.c))} ${gens()}`}</div>${confTxt(b.conf)}
       ${b.conf >= 1 ? '' : `<div class="mut">${empty.length ? `Il manque ${empty.map(nom).join(', ')}.` : `Pour la faire monter : une perf récente en ${nom(low)}.`}</div>`}</div></div>`;
-  return `${choixBareme()}<div class="card">${head}${toile(b.axes)}
+  const old = toileAvant(b);
+  return `${choixBareme()}<div class="card">${head}${toile(b.axes, old)}${old && toile(b.axes) ? `<div class="hint centre">En gris : le ${esc(longDate(old.date))}</div>` : ''}
       <details class="regle"><summary>Comment c’est calculé ?</summary><ul><li>Une perf perd du poids avec l’âge. Elle en perd la moitié en ${esc(b.axes.map(x => `${VIES.find(v => v[0] === vieAxe(x.a.id))?.[1] || vieAxe(x.a.id) + ' mois'} (${(x.a.short || x.a.name).toLowerCase()})`).join(', '))}, et ne compte plus après trois fois et demie ce délai. Ça se change dans « Gérer les épreuves ».</li><li>Une perf récente moins bonne fait baisser le niveau peu à peu, le vieux record s’efface doucement.</li><li>Les bons rangs pèsent un peu plus : ×1,3 pour B, ×1,5 pour S.</li><li>Un axe est sûr à 100 % avec 60 % de ses épreuves faites récemment. En faire plus monte jusqu’à 110 %.</li><li>Un axe plus sûr compte davantage dans le rang global.</li><li>Sous 20 % de confiance, le rang porte un « ? ».</li></ul></details></div>
+    ${evolutionHtml(b)}
     ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < PLEIN ? 'prov' : '')}</div>
       <div class="mut">${x.c == null ? (x.list.some(y => y.best) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${x.done > 1 ? 'En moyenne, mieux' : 'Mieux'} que ~${pourcent(partCote(x.c))} ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
       ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}

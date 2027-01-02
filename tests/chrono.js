@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), onglet = require('./onglet');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
@@ -14,7 +14,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('[data-type=bloc]');await q.click('#go');assert(await q.isVisible('#chrono'));assert(!(await q.isVisible('#go')));
  await at('2027-01-05T20:12:00');await q.reload();   // l'appli a été fermée entre-temps
  assert((await txt('#chrono-text')).includes('1:12:00'));
- await q.click('[data-tab=log]');await q.click('#chrono-stop');
+ await onglet(q,'log');await q.click('#chrono-stop');
  assert.equal(await val('#duration'),'72');
  await q.click('#chrono-resume');assert.equal(await val('#duration'),'');
  await q.click('#chrono-stop');assert.equal(await val('#duration'),'72');

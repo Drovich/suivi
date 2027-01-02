@@ -150,6 +150,7 @@ function heavyText(friday) {
   const list = friday === 'Pronation + neutre' ? ['Pronation', 'Neutre'] : [friday];
   return 'Lourd, ' + (list.length > 1 ? '2 séries chacune : ' : '3 à 4 séries de 1 à 3 : ') + list.map(one).join(' ; ');
 }
+const VERS_PROG = '<button type="button" class="ghost wide" data-versprog>Modifier mon programme</button>';
 function renderWeek() {
   const w = weekInfo(today()), bw = data.settings.bw;
   const end = parse(w.wk); end.setDate(end.getDate() + 6);
@@ -168,7 +169,7 @@ function renderWeek() {
     const count = new Map();
     for (const e of inWeek) count.set(e.type, (count.get(e.type) || 0) + 1);
     $('week').innerHTML = `${alertCards()}${planCards()}<div class="card"><div class="mut">Cette semaine</div>${[...count].map(([t, n]) => `<div><b>${esc(typeName(t))}</b> : ${n} fois</div>`).join('') || '<div>Aucune séance pour l’instant.</div>'}</div>
-      ${goalCards()}`;
+      ${goalCards()}${VERS_PROG}`;
     return;
   }
   $('week').innerHTML = `
@@ -185,7 +186,7 @@ function renderWeek() {
     ${goalCards()}
     <div class="card"><b>Vendredi</b><div>${esc(heavyText(w.row.friday))}</div></div>
     ${w.before ? '' : `<div class="card"><div class="mut">Validée : au moins 90 % des reps à la bonne charge, avec au moins 1 en réserve, et la séance lourde si elle est prévue.</div>
-      <button data-week="${w.wk}" data-ok="${validated ? 0 : 1}" class="${validated ? 'ghost' : ''}">${validated ? 'Semaine validée · annuler' : 'Valider cette semaine'}</button></div>`}`;
+      <button data-week="${w.wk}" data-ok="${validated ? 0 : 1}" class="${validated ? 'ghost' : ''}">${validated ? 'Semaine validée · annuler' : 'Valider cette semaine'}</button></div>`}${VERS_PROG}`;
 }
 $('week').addEventListener('click', ev => {
   const b = ev.target.closest('button[data-week]');
@@ -242,7 +243,7 @@ function renderLib() {
     const k = `${kind}|${libCat}|${name}`, builtin = builtinNames(part, libCat).includes(name);
     const tag = !builtin ? 'perso' : saved(part, libCat, name) ? 'modifié' : '';
     return `<details data-k="${esc(k)}" ${libOpen.has(k) ? 'open' : ''}><summary><b>${esc(name)}</b>${tag ? ` <span class="mut">${tag}</span>` : ''}</summary>
-      <div class="info">${body}<button type="button" class="ghost" data-edit="${kind}" data-name="${esc(name)}">Modifier</button></div></details>`;
+      <div class="info">${body}${kind === 'exo' ? `<div class="row"><button type="button" class="ghost" data-faire="${esc(name)}">▶ Faire maintenant</button><button type="button" class="ghost" data-tplavec="${esc(name)}">＋ Séance type</button></div>` : `<button type="button" class="ghost" data-fairetpl="${esc(name)}">▶ Faire maintenant</button>`}<button type="button" class="ghost" data-edit="${kind}" data-name="${esc(name)}">Modifier</button></div></details>`;
   };
   $('lib').innerHTML = `<button type="button" class="ghost small" data-edittype>Modifier l’activité ${esc(typeName(libCat))}</button>
     <h2>Séances types</h2><div class="card">${tplNames(libCat).map(n => fold('tpl', 'templates', n, `<ul>${tplLines(libCat, n).map(l => `<li>${esc(dose(l, libCat))}</li>`).join('')}</ul>`)).join('')}</div>
@@ -324,6 +325,15 @@ $('lib').addEventListener('click', ev => {
   if (!b) return;
   const { edit, name, act, rm } = b.dataset;
   if (b.dataset.edittype !== undefined) return editType(libCat, { lib: true });
+  if (b.dataset.tplavec) { draft = { t: 'tpl', cat: libCat, key: null, name: '', ex: [{ name: b.dataset.tplavec, sets: null, reps: null, load: null }] }; renderLib(); return scrollTo(0, 0); }
+  const exo = b.dataset.faire, tpl = b.dataset.fairetpl;
+  if (exo || tpl) { // ouvre la séance de l'activité, sans perdre ce qui y est déjà
+    if (editing) reset();
+    if (type !== libCat) { setType(libCat); prefill(); resume(); }
+    if (tpl) loadTemplate(tpl);
+    else if (!moves.some(m => m.name === exo)) { moves.push(newMove(exo)); drawMoves(); }
+    return show('add');
+  }
   if (edit || b.dataset.new) {
     const t = edit || b.dataset.new, key = edit ? name : null;
     draft = t === 'tpl' ? { t, cat: libCat, key, name: key || '', ex: key ? tplLines(libCat, key).map(l => ({ ...l })) : [] } : exoDraft(libCat, key);
@@ -362,7 +372,7 @@ function setType(t) {
   syncKind();
 }
 function drawTypes() {
-  $('types').innerHTML = typeIds().filter(shown).map(id => `<button type="button" data-type="${esc(id)}" class="${id === type ? 'on' : ''}">${esc(typeName(id))}</button>`).join('');
+  $('types').innerHTML = typeIds().filter(shown).map(id => `<button type="button" data-type="${esc(id)}" class="${id === type ? 'on' : ''}">${esc(typeName(id))}</button>`).join('') + '<button type="button" class="add" data-newtype>＋ Activité</button>';
 }
 /* ---------- exercices ---------- */
 let moves = [];
@@ -473,43 +483,46 @@ function glide(speed) {
   coast = requestAnimationFrame(step);
 }
 addEventListener('pointerdown', () => { cancelAnimationFrame(coast); coast = 0; }, true);
-$('zones').addEventListener('pointerdown', ev => {
-  const box = ev.target.classList.contains('slide') ? ev.target : null, input = box && box.firstElementChild;
-  // Un appui qui sert à arrêter le défilement ne compte pas.
-  slide = box ? { box, input, id: ev.pointerId, x: ev.clientX, y: ev.clientY, mode: '', before: scaleValue(input), tap: Date.now() - scrolled > 200 } : null;
-});
-$('zones').addEventListener('pointermove', ev => {
-  const s = slide;
-  if (!s || ev.pointerId !== s.id) return;
-  const dx = Math.abs(ev.clientX - s.x), dy = Math.abs(ev.clientY - s.y);
-  const scroll = () => { s.mode = 'scroll'; s.lastY = ev.clientY; s.lastT = ev.timeStamp; s.speed = 0; };
-  if (!s.mode) {
-    if (dx > 8 || dy > 8) { s.tap = false; s.box.setPointerCapture(s.id); }
-    if (dy > 8 && dy >= dx) scroll();
-    else if (dx > 18 && dx > dy * 1.7) { s.mode = 'slide'; s.since = ev.timeStamp; }
-  } else if (s.mode === 'slide' && ev.timeStamp - s.since < 350 && dy > 30 && dy > dx) {
-    setScale(s.input.id, s.before); scroll(); // c'était finalement un défilement
-  }
-  if (s.mode === 'slide') slideTo(s.input, ev.clientX);
-  if (s.mode === 'scroll') {
-    const d = s.lastY - ev.clientY, dt = ev.timeStamp - s.lastT;
-    if (d) scrollBy(0, d);
-    if (dt > 0) s.speed = 0.7 * d / dt + 0.3 * s.speed;
-    s.lastY = ev.clientY; s.lastT = ev.timeStamp;
-  }
-});
-$('zones').addEventListener('pointerup', ev => {
-  const s = slide;
-  slide = null;
-  if (!s || ev.pointerId !== s.id) return;
-  if (s.mode === 'slide' || (!s.mode && s.tap)) slideTo(s.input, ev.clientX);
-  if (s.mode === 'scroll' && ev.timeStamp - s.lastT < 60 && Math.abs(s.speed) > 0.1) glide(s.speed);
-});
-$('zones').addEventListener('pointercancel', () => { slide = null; });
-for (const name of ['input', 'click']) $('zones').addEventListener(name, ev => {
-  if (ev.target.type !== 'range') return;
-  ev.target.dataset.unset = ''; $('msg').textContent = ''; showScale(ev.target.id);
-});
+function curseurs(box_) {
+  box_.addEventListener('pointerdown', ev => {
+    const box = ev.target.classList.contains('slide') ? ev.target : null, input = box && box.firstElementChild;
+    // Un appui qui sert à arrêter le défilement ne compte pas.
+    slide = box ? { box, input, id: ev.pointerId, x: ev.clientX, y: ev.clientY, mode: '', before: scaleValue(input), tap: Date.now() - scrolled > 200 } : null;
+  });
+  box_.addEventListener('pointermove', ev => {
+    const s = slide;
+    if (!s || ev.pointerId !== s.id) return;
+    const dx = Math.abs(ev.clientX - s.x), dy = Math.abs(ev.clientY - s.y);
+    const scroll = () => { s.mode = 'scroll'; s.lastY = ev.clientY; s.lastT = ev.timeStamp; s.speed = 0; };
+    if (!s.mode) {
+      if (dx > 8 || dy > 8) { s.tap = false; s.box.setPointerCapture(s.id); }
+      if (dy > 8 && dy >= dx) scroll();
+      else if (dx > 18 && dx > dy * 1.7) { s.mode = 'slide'; s.since = ev.timeStamp; }
+    } else if (s.mode === 'slide' && ev.timeStamp - s.since < 350 && dy > 30 && dy > dx) {
+      setScale(s.input.id, s.before); scroll(); // c'était finalement un défilement
+    }
+    if (s.mode === 'slide') slideTo(s.input, ev.clientX);
+    if (s.mode === 'scroll') {
+      const d = s.lastY - ev.clientY, dt = ev.timeStamp - s.lastT;
+      if (d) scrollBy(0, d);
+      if (dt > 0) s.speed = 0.7 * d / dt + 0.3 * s.speed;
+      s.lastY = ev.clientY; s.lastT = ev.timeStamp;
+    }
+  });
+  box_.addEventListener('pointerup', ev => {
+    const s = slide;
+    slide = null;
+    if (!s || ev.pointerId !== s.id) return;
+    if (s.mode === 'slide' || (!s.mode && s.tap)) slideTo(s.input, ev.clientX);
+    if (s.mode === 'scroll' && ev.timeStamp - s.lastT < 60 && Math.abs(s.speed) > 0.1) glide(s.speed);
+  });
+  box_.addEventListener('pointercancel', () => { slide = null; });
+  for (const name of ['input', 'click']) box_.addEventListener(name, ev => {
+    if (ev.target.type !== 'range') return;
+    ev.target.dataset.unset = ''; $('msg').textContent = ''; showScale(ev.target.id);
+  });
+}
+curseurs($('zones'));
 function showPlan() {
   const date = $('date').value;
   if (!date) return $('plan').textContent = '';
@@ -613,7 +626,7 @@ function reset(keepBlank) {
   drawTypes(); setType(type); prefill();
   if (!keepBlank) resume();
 }
-$('types').onclick = ev => { const b = ev.target.closest('button'); if (b) { setType(b.dataset.type); prefill(); resume(); } };
+$('types').onclick = ev => { const b = ev.target.closest('button'); if (b?.dataset.newtype !== undefined) editType(null, { seance: true, fields: ['duration', 'effort', 'exercises'] }); else if (b) { setType(b.dataset.type); prefill(); resume(); drawMatin(); } };
 $('kind').onchange = () => { syncKind(); prefill(); drawRuns(); };
 $('date').onchange = () => { prefill(); resume(); };
 $('date').oninput = prefill;
@@ -802,15 +815,20 @@ $('import').onchange = async ev => {
 
 /* ---------- navigation ---------- */
 const TABS = ['add', 'week', 'log', 'lib', 'prog', 'set', 'profil', 'epreuves'];
-let avant = 'add'; // l'onglet du suivi à retrouver en quittant le profil
+const PROFIL = ['profil', 'epreuves'], GERER = ['lib', 'prog', 'set'];
+let avant = 'add', gere = 'lib'; // le dernier onglet du suivi, et le dernier derrière la roue
+const ecran = tab => PROFIL.includes(tab) ? 'profil' : GERER.includes(tab) ? 'gerer' : 'suivi';
+const enGestion = () => !$('nav-gerer').hidden;
 function show(tab) {
   for (const s of TABS) $('tab-' + s).hidden = s !== tab;
-  const mine = ['profil', 'epreuves'].includes(tab);
-  if (!mine && tab !== 'set') avant = tab;
-  for (const [id, on] of [['vers-suivi', !mine], ['vers-profil', mine]]) { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); }
-  document.querySelector('header').classList.toggle('profil', mine);
-  $('nav-suivi').hidden = mine; $('nav-profil').hidden = !mine;
-  $('titre').textContent = mine ? 'Mon profil' : 'Suivi';
+  const mode = ecran(tab);
+  if (mode === 'suivi') avant = tab;
+  if (mode === 'gerer') gere = tab;
+  for (const id of ['suivi', 'profil']) { $('vers-' + id).classList.toggle('on', id === mode); $('vers-' + id).setAttribute('aria-pressed', id === mode); }
+  $('gear').classList.toggle('on', mode === 'gerer');
+  document.querySelector('header').classList.toggle('profil', mode !== 'suivi');
+  for (const id of ['suivi', 'profil', 'gerer']) $('nav-' + id).hidden = id !== mode;
+  $('titre').textContent = { suivi: 'Suivi', profil: 'Mon profil', gerer: 'Exercices et programme' }[mode];
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   render();
   if (tab === 'lib') renderLib();
@@ -823,9 +841,11 @@ function render() {
   if (!conf) renderProg();
   if (!editing && !shown(type)) reset(); else drawTypes();
   if (!$('moves').hidden) fillPickers(type);
-  drawProfil();
+  drawProfil(); drawMatin();
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
+$('gear').onclick = () => show(enGestion() ? avant : gere);
+$('quitter').onclick = () => show(avant);
 addEventListener('online', sync);
 addEventListener('offline', () => status('hors ligne'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); sync(); } });

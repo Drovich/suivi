@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), onglet = require('./onglet');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=path.join(__dirname,'..'), types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/index.html';try{const b=fs.readFileSync(path.join(dir,p));r.writeHead(200,{'content-type':types[path.extname(p)]});r.end(b)}catch(e){r.writeHead(404);r.end()}});
@@ -27,7 +27,7 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  assert.deepEqual(calc.out,[]);assert.deepEqual(await q.evaluate(()=>axeIds().map(a=>epreuveIds().filter(t=>epreuveDef(t).axis===a).length)),[5,4,4,5,7]);assert.deepEqual(calc.parts,[20,40,60,80,99,99.99]);assert.deepEqual(calc.epley,[116.5,25,80]);
  assert.deepEqual(calc.lus,[1578,58.5,3723,-5,null]);assert(calc.nan);assert.deepEqual(calc.dit,['26:18','1:02:03','58,5 s','2:00']);
  // vide au départ : on entre dans le profil, la barre du bas change, et on en ressort où on était
- await q.click('[data-tab=week]');assert.equal(await q.textContent('#rang'),'Rang ?');await q.click('#rang');
+ await onglet(q,'week');assert.equal(await q.textContent('#rang'),'Rang ?');await q.click('#rang');
  assert(await q.isVisible('#nav-profil')&&!await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Mon profil');assert((await q.textContent('#profil')).includes('Ta toile est vide'));await shot('p0');
  await q.click('#retour');assert(await q.isVisible('#tab-week')&&await q.isVisible('#nav-suivi'));assert.equal(await q.textContent('#titre'),'Suivi');
  await q.click('#rang');await q.click('#profil [data-aller]');assert(await q.isVisible('#tab-epreuves'));
