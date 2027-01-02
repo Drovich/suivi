@@ -89,6 +89,8 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  const gl=await q.evaluate(()=>{const f=(...l)=>Math.round(rangGlobal(l.map(c=>({c,p:1})),5).c*100)/100;let pire=0;for(let i=0;i<4000;i++){const l=Array.from({length:5},(_,k)=>((i*(k+3)*37)%690)/100),m=[...l];m[i%5]=Math.min(6.99,m[i%5]+.1);pire=Math.min(pire,rangGlobal(m.map(c=>({c,p:1})),5).c-rangGlobal(l.map(c=>({c,p:1})),5).c);}
    return [f(1,1,1,1,1),f(1.5,1.5,1.5,1.5,1.5),Math.floor(f(1.95,1.95,1.95,1.95,2.95)),Math.floor(f(5,5,5,5,0)),Math.floor(f(5.5,5.5,5.5,5.5,.5)),f(0,0,0,0,0),Math.round(rangGlobal([{c:2,p:1},{c:2,p:1}],5).c*100)/100,rangGlobal([],5).c,pire>=0];});
  assert.deepEqual(gl,[1.5,2,2,4,4,0,2.2,null,true]);
+ // un seul S avec le reste en haut du D : B
+ assert.deepEqual(await q.evaluate(()=>[[1.75,1.75,1.75,1.75,5.5],[1.9,1.9,1.9,1.9,5],[1.1,1.1,1.1,1.1,5]].map(l=>rangDe(rangGlobal(l.map(c=>({c,p:1})),5).c)).join('')),'BBC');
  // le trait continu suit la confiance, entier à 90 % ; le rang brille au-delà de 100 %
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);

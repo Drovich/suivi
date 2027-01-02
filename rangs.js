@@ -224,15 +224,14 @@ const moyenne = (list, w) => { const sum = list.reduce((n, x) => n + w(x), 0); r
 // 60 % d'épreuves récentes suffisent ; au-delà, on gagne jusqu'à 10 % de plus.
 // Le poids d'une épreuve dans son axe : 1 par défaut.
 const coefDe = t => t?.coef || 1;
-// Le rang global : une moyenne exigeante, où un point faible coûte plus qu'un point fort ne rapporte, plus un bonus d'athlète complet.
-// Le bonus vaut un demi-rang si tous les axes sont sûrs : il faut le milieu du D partout pour être C. Il grandit avec le niveau jusqu'à D, pour rester continu.
-// EXIGENCE : plus il est petit, plus un point faible pèse. À 5, S partout avec un seul E donne A.
-const EXIGENCE = 5, BONUS = 0.5;
+// Le rang global : la moyenne des axes, plus un bonus d'athlète complet d'un demi-rang au plus.
+// Le bonus est entier si tous les axes sont sûrs et qu'aucun n'est en E ; il fond à mesure que l'axe le plus faible descend dans le E.
+const BONUS = 0.5;
 function rangGlobal(list, du) { // list : [{ c, p }], p de 0 à 1 selon la confiance ; du : le nombre d'axes attendus
   const sum = list.reduce((n, x) => n + x.p, 0);
   if (!sum) return { c: null, bonus: 0 };
-  const base = -EXIGENCE * Math.log(list.reduce((n, x) => n + x.p * Math.exp(-x.c / EXIGENCE), 0) / sum), bonus = BONUS * Math.min(1, Math.max(0, base)) * sum / du;
-  return { c: Math.min(6.99, Math.max(0, base) + bonus), bonus };
+  const faible = Math.min(...list.map(x => 1 - x.p * (1 - Math.min(1, x.c)))), bonus = BONUS * faible * sum / du;
+  return { c: Math.min(6.99, list.reduce((n, x) => n + x.c * x.p, 0) / sum + bonus), bonus };
 }
 function confiance(list) {
   if (!list.length) return 0;
