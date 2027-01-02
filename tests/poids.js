@@ -22,6 +22,9 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // pas de saut : 100 g de plus ne changent jamais un seuil de plus de l'arrondi, et 79 et 81 kg se valent presque
  const sauts=await q.evaluate(()=>{const out=[],t=epreuveDef('couche'),keep=data.lib.plan.bareme;maCategorie=true;for(const who of ['h','f']){data.lib.plan.bareme={id:'bareme',who};for(let k=400;k<1400;k++){const a=seuils(t,k/10),b=seuils(t,(k+1)/10);if(a.some((v,i)=>Math.abs(v-b[i])>.5))out.push(k/10);}}data.lib.plan.bareme=keep;const d=[seuils(t,79)[3],seuils(t,81)[3],cote(t,110,79)-cote(t,110,81)];maCategorie=false;return [out,d];});
  assert.deepEqual(sauts[0],[]);assert(sauts[1][1]-sauts[1][0]<=2.5&&sauts[1][2]>0&&sauts[1][2]<.2,JSON.stringify(sauts[1]));
+ // repère : un double champion du monde des moins de 66 kg est Z sur les trois barres à son poids, et au moins S en absolu comme à 110 kg
+ const champion=await q.evaluate(()=>{const out=[],go=(quoi,l,kg,cat,min)=>{maCategorie=cat;for(const [id,v] of l){const c=cote(epreuveDef(id),v,kg);if(c<min)out.push([quoi,id,c]);}maCategorie=false;};
+  const a=[['squat',285],['couche',187.5],['terre',300]];go('74 kg',a,73.8,true,6);go('66 kg',[['squat',250],['couche',178],['terre',290]],65.7,true,6);go('110 kg',a,110,true,5);go('absolu',a,73.8,false,5);return out;});assert.deepEqual(champion,[]);
  // au départ : l'absolu ; la catégorie ne touche que la force, et le badge du haut reste absolu
  await q.click('#rang');const abs=await q.evaluate(()=>bilan().axes.map(x=>x.c)),badge=await q.textContent('#rang');assert.equal(await q.getAttribute('#profil [data-categorie=""]','aria-pressed'),'true');
  await q.click('#profil [data-categorie="1"]');const t1=await q.textContent('#profil');assert(t1.includes('Dans ma catégorie')&&t1.includes('En absolu')&&t1.includes('autour de 80 kg'));
