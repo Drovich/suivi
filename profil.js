@@ -144,7 +144,7 @@ const enregistrer = () => { persist(); render(); drawEpreuves(); sync(); };
 
 /* ---------- fiche d'une épreuve ou d'un axe ---------- */
 const QUI = { h: 'Hommes', f: 'Femmes' };
-const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'élite'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '96 %', '99,7 %'];
+const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'athlète régional à national'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '96 %', '99,6 %'];
 const brut = (unit, v) => TEMPS.includes(unit) && v >= 60 ? duree(v) : plain(v);
 // Les seuils à modifier. Ceux que l'appli avait déduits restent vides, pour être recalculés.
 function casesDe(t, who) {
@@ -345,8 +345,8 @@ $('epreuves').addEventListener('submit', ev => {
   const timed = TEMPS.includes(t.unit), r = n('r') ?? 1, w = timed ? (n('h') || 0) * 3600 + (n('min') || 0) * 60 + (n('sec') || 0) : n('v');
   if (w == null || (!['lest', 'reps', 'nombre'].includes(t.unit) && !(w > 0))) return fail(timed ? 'Indique un temps.' : 'Indique une valeur supérieure à 0.');
   const id = newId(), value = ['kg', 'lest'].includes(t.unit) ? maxEstime(t, w, r) : w;
-  // Une perf d'élite mondiale est le plus souvent une faute de frappe.
-  if (cote(t, value) >= 6 && form.dataset.sur !== String(value)) { form.dataset.sur = value; return fail(`${montre(t, value)}, c’est un niveau d’élite. Vérifie, puis appuie encore sur « Ajouter » si c’est bien ça.`); }
+  // Une perf d'athlète est le plus souvent une faute de frappe.
+  if (cote(t, value) >= 6 && form.dataset.sur !== String(value)) { form.dataset.sur = value; return fail(`${montre(t, value)}, c’est un niveau d’athlète national. Vérifie, puis appuie encore sur « Ajouter » si c’est bien ça.`); }
   data.lib.perfs[id] = { id, test: t.id, date: f.date, value, ...(r > 1 ? { w, r } : {}), updatedAt: Date.now() };
   delete saisies[t.id]; epOpen.add(t.id);
   document.activeElement?.blur(); // ferme le clavier, et laisse la liste se redessiner
