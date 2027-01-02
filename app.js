@@ -198,7 +198,10 @@ $('week').addEventListener('click', ev => {
 /* ---------- bibliothèque : exercices et séances types ---------- */
 const libKey = (cat, name) => cat + '|' + name;
 // Fiche ou séance enregistrée par l'utilisateur (« reset » = revenue à l'original).
-const saved = (part, cat, name) => { const v = data.lib[part][libKey(cat, name)]; return v && !v.reset && !v.deleted ? v : null; };
+const saved = (part, cat, name) => { const v = data.lib[part][libKey(cat, name)]; return v && !v.reset && !v.deleted ? part === 'exercises' ? complete(v) : v : null; };
+// Exercices créés par l'utilisateur puis entrés dans la liste de base : ses textes restent, les cases qu'il avait laissées vides sont remplies.
+const ADOPTES = { 'Éléphant walk': Date.UTC(2027, 0, 2, 10, 30) };
+const complete = v => v.updatedAt < ADOPTES[v.name] ? { ...v, video: v.video || DESCRIPTIONS[v.name][2], muscles: Object.keys(v.muscles || {}).length ? v.muscles : undefined } : v;
 function names(part, builtin, cat) {
   const mine = Object.values(data.lib[part]).filter(v => v.cat === cat && !v.deleted && !v.reset && !builtin.includes(v.name)).map(v => v.name);
   return [...builtin, ...mine.sort((a, b) => a.localeCompare(b, 'fr'))];

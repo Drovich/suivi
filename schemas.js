@@ -39,7 +39,7 @@ function corps({ hip, lean = 0, head, mains = [], pieds = [], face = false, hot 
   const tronc = trait('body', hip, sh) + (face ? trait('body', lat(sh, 0, 14), lat(sh, 1, 14)) + trait('body', lat(hip, 0, 7), lat(hip, 1, 7)) : '');
   return back.join('') + tronc + front.join('') + rond(tete, 11) + (hot.includes('buste') ? chaud(hip, sh) : '') + warm.join('');
 }
-const dessin = (label, h, body, haut = 0) => `<svg class="schema" viewBox="0 ${haut} 380 ${h - haut}" role="img" aria-label="${label}"><defs><marker id="pointe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arr" d="M2 1L8 5L2 9"/></marker></defs>${body}</svg>`;
+const dessin = (label, h, body, haut = 0) => `<svg class="schema" viewBox="0 ${haut} 380 ${h - haut}" role="img" aria-label="${label}">${body}</svg>`;
 const deux = (y, a = 'Départ', b = 'Arrivée') => mot(100, y, a, 'middle') + mot(285, y, b, 'middle');
 const vers = y => fleche(`M172 ${y}H206`);
 // Placement des deux brins de la sangle (en orange) sur la main droite, paume face à toi.
@@ -100,6 +100,9 @@ const SCHEMAS = {
   'Pince debout': dessin('Debout, buste penché depuis les hanches, jambes tendues peu à peu', 246, sol(214)
     + corps({ hip: [86, 134], lean: 118, pieds: [[94, 210, -1]], mains: [[136, 206, 1]], hot: ['cuisse0'] }) + corps({ hip: [268, 126], lean: 164, pieds: [[272, 211, -1]], mains: [[290, 206, 1]], hot: ['jambe0'] })
     + vers(120) + deux(236, 'Genoux souples', 'Jambes tendues'), 96),
+  'Éléphant walk': dessin('Penché, mains au sol : un genou plié talon levé, l’autre jambe tendue, puis on change', 246, sol(214)
+    + corps({ hip: [74, 124], lean: 128, pieds: [[74, 210, -1], [92, 198, -1, -45]], mains: [[136, 206, 1]], hot: ['jambe0'] }) + corps({ hip: [262, 124], lean: 128, pieds: [[280, 198, -1, -45], [262, 210, -1]], mains: [[324, 206, 1]], hot: ['jambe1'] })
+    + vers(130) + deux(236, 'Une jambe tendue', 'Puis l’autre'), 96),
   'Pince assise': dessin('Assis jambes tendues, le ventre avance, la tête vient en dernier', 214, sol(186)
     + corps({ hip: [44, 180], lean: 14, pieds: [[128, 180, 1, 80]], mains: [[94, 160, 1]] }) + corps({ hip: [226, 180], lean: 68, pieds: [[310, 180, 1, 80]], mains: [[312, 168, 1]], hot: ['jambe0'] })
     + vers(130) + deux(206, 'Dos long', 'Ventre, poitrine, puis tête'), 84),

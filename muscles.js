@@ -21,7 +21,7 @@ const MUSCLES_EX = {
   'Fente basse': P('flechH', 'quadri'), 'Demi grand écart': P('ischios', 'mollets'), 'Écart avant-arrière soutenu': P('ischios flechH'),
   'Grenouille': P('adduct'), 'Écart assis': P('adduct', 'ischios'), 'Fente latérale': P('adduct'), 'Passage d’épaules': P('epaules', 'pecs'),
   'Ouverture au mur': P('pecs', 'epaules'), 'Anges au mur': P('', 'epaules hautdos pecs'), 'Head to toe': P('ischios', 'lombaires mollets'),
-  'Pince debout': P('ischios', 'lombaires mollets'), 'Pince assise': P('ischios', 'lombaires'), 'Montée de pied sans les mains': P('', 'adduct fessiers ischios'),
+  'Éléphant walk': P('ischios', 'lombaires mollets'), 'Pince debout': P('ischios', 'lombaires mollets'), 'Pince assise': P('ischios', 'lombaires'), 'Montée de pied sans les mains': P('', 'adduct fessiers ischios'),
   'Rocking pied haut': P('fessiers', 'adduct ischios'), 'Squat profond': P('', 'adduct mollets fessiers'), 'Pont': P('flechH', 'epaules abdos'), 'Dead hang': P('dorsaux epaules'),
   // séances sans liste d'exercices
   'Tractions': P('dorsaux biceps', 'hautdos doigts'), 'Bloc': P('doigts', 'dorsaux biceps abdos'), 'Bras de fer': P('pronat flechP doigts biceps', 'dorsaux deviat pecs epaules'),
@@ -32,7 +32,7 @@ const TRAVAIL_EX = {
 };
 const travailOf = (cat, name) => cat !== 'etirements' ? {} : saved('exercises', cat, name)?.travail ?? TRAVAIL_EX[name] ?? {};
 // Une jambe après l'autre dans la même série : chaque côté ne reçoit que la moitié du temps.
-const ALTERNE = ['Fente latérale'];
+const ALTERNE = ['Fente latérale', 'Éléphant walk'];
 const musclesOf = (cat, name) => saved('exercises', cat, name)?.muscles ?? MUSCLES_EX[name] ?? {};
 function musclesText(cat, name) {
   const ligne = (titre, m) => { const list = Object.keys(MUSCLES).filter(k => m[k]).map(k => MUSCLES[k] + (m[k] < 1 ? ' (½)' : '')); return list.length ? `<p><b>${titre}</b><br>${list.join(', ')}</p>` : ''; };

@@ -27,6 +27,9 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await onglet(q,'lib');await q.click('#libcats [data-cat=etirements]');const ex=q.locator('#lib details:has(b:text-is("Fente latérale"))');await ex.locator('summary').first().click();assert((await ex.textContent()).includes('Muscles qui travaillent aussi'));
  await ex.locator('[data-edit]').click();assert.equal(await q.getAttribute('[data-jeu=travail][data-muscle=fessiers]','class'),'on');if(process.env.SHOTS)await q.screenshot({path:process.env.SHOTS+'/ench2.png',fullPage:true});
  await q.click('[data-jeu=travail][data-muscle=mollets]');await q.click('#lib [data-act=save]');assert.deepEqual(await q.evaluate(()=>[travailOf('etirements','Fente latérale'),musclesOf('etirements','Fente latérale')]),[{quadri:1,fessiers:1,adduct:.5,mollets:1},{adduct:1}]);
+ // un exercice créé à la main puis entré dans la liste : une seule ligne, ses textes gardés, le reste rempli
+ await q.evaluate(()=>{data.lib.exercises['etirements|Éléphant walk']={cat:'etirements',name:'Éléphant walk',cols:{sets:true,count:'s',load:false},muscles:{},tempo:2.5,desc:'Mon texte',tips:'',video:'',updatedAt:Date.UTC(2027,0,1)};render();renderLib();});
+ assert.deepEqual(await q.evaluate(()=>{const i=exInfo('etirements','Éléphant walk');return [exNames('etirements').filter(n=>n==='Éléphant walk').length,i.desc,i.video.includes('1_Pez4vxY-s'),musclesOf('etirements','Éléphant walk'),zonesExo('etirements','Éléphant walk'),!!SCHEMAS['Éléphant walk']];}),[1,'Mon texte',true,{ischios:1,lombaires:.5,mollets:.5},['hip'],true]);
  // en renfo, deux exercices alternés : le vrai repos, et la récup de l'exercice à côté
  await onglet(q,'add');await q.evaluate(()=>{setType('renfo');moves=[newMove('Face pull'),newMove('Hammer curl')];moves[0].reps=moves[1].reps=10;drawMoves();});
  const now=async t=>q.clock.setFixedTime(new Date('2027-01-02T12:'+t)),tap=(k,a)=>q.click(`.run[data-k="${k}"] [data-run=${a}]`);

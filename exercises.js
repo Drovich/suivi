@@ -57,7 +57,7 @@ const DESCRIPTIONS = {
 // Étirements qui se comptent en répétitions ; les autres se tiennent en secondes.
 const MOUVEMENTS = ['Passage d’épaules', 'Anges au mur', 'Fente latérale', 'Montée de pied sans les mains', 'Rocking pied haut'];
 const TENUE = '2 fois 45 s par côté, respiration lente, sans à-coups. Une tension nette mais jamais de douleur vive.';
-EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur', 'Head to toe', 'Pince debout', 'Pince assise', 'Montée de pied sans les mains', 'Rocking pied haut', 'Squat profond', 'Pont', 'Dead hang'];
+EXERCISES.etirements = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Grenouille', 'Écart assis', 'Fente latérale', 'Passage d’épaules', 'Ouverture au mur', 'Anges au mur', 'Head to toe', 'Pince debout', 'Éléphant walk', 'Pince assise', 'Montée de pied sans les mains', 'Rocking pied haut', 'Squat profond', 'Pont', 'Dead hang'];
 TEMPLATES.etirements = {
   'Écart avant-arrière': [['Fente basse', 2, 45], ['Demi grand écart', 2, 45], ['Écart avant-arrière soutenu', 2, 30]],
   'Écart facial': [['Fente latérale', 2, 8], ['Grenouille', 2, 45], ['Écart assis', 2, 45]],
@@ -74,6 +74,7 @@ Object.assign(DESCRIPTIONS, {
   'Fente latérale': ['Debout jambes très écartées, plie un genou et descends vers ce côté, l’autre jambe tendue. Passe d’un côté à l’autre lentement : c’est l’échauffement actif de l’écart facial.', '2 fois 8 passages lents. Tiens un support au début, talon de la jambe pliée au sol.'],
   'Head to toe': ['Debout, un pied devant posé sur le talon, orteils relevés, jambe avant tendue. Bascule depuis les hanches, attrape le pied et rapproche le front des orteils.', '2 fois 45 s par côté. Au début, plie un peu le genou et garde le dos long : c’est la poitrine qui avance, pas la tête qu’on tire. Arrête si une douleur file dans la jambe.'],
   'Pince debout': ['Debout, bascule depuis les hanches et laisse le buste descendre, genoux un peu fléchis au début. Tends les jambes peu à peu en gardant le ventre près des cuisses.', '2 fois 45 s, nuque relâchée. Remonte lentement.'],
+  'Éléphant walk': ['Debout, penché vers l’avant, mains au sol ou sur un support. Plie un genou en levant le talon et tends l’autre jambe, puis change de côté, comme si tu marchais sur place.', '2 fois 45 s, 1 à 2 s par jambe, lentement et sans à-coups. Pose les mains sur une chaise ou des blocs si le sol est trop loin. Arrête si une douleur file dans la jambe.'],
   'Pince assise': ['Assis jambes tendues et serrées, avance le ventre vers les cuisses, puis la poitrine : la tête vient en dernier. Attrape tibias ou pieds, ou passe une sangle.', '2 fois 45 s. Allonge le dos au lieu de tirer la tête. Arrête si le bas du dos fait mal ou si une douleur file dans la jambe.'],
   'Montée de pied sans les mains': ['Mains posées sur un mur, monte un pied le plus haut possible, genou devant puis ouvert sur le côté, sans l’aider avec les mains. Tiens 3 s et redescends lentement.', '2 fois 5 par jambe, gainé, sans enrouler le bas du dos.'],
   'Rocking pied haut': ['Pose un talon sur un support haut et stable (table solide, plan de travail bas, plot). Amène le bassin au-dessus du pied, puis lève-toi sur cette jambe en te tenant si besoin. Redescends en contrôlant.', '3 fois 3 par jambe, échauffé, genou dans l’axe du pied. Monte la hauteur seulement quand la descente est propre.'],
@@ -114,6 +115,7 @@ const SHORTS = {
   'Ouverture au mur': '3OfeaZEGJxE',
   'Anges au mur': 'Bfsd4UJj03o',
   'Pince debout': '9Ww6sYmrQY0',
+  'Éléphant walk': '1_Pez4vxY-s',
   'Pince assise': 'k21mFZe5nf0',
   'Montée de pied sans les mains': 's4WSH1gAx5w',
   'Rocking pied haut': 'EyNXOdh_g6U',
