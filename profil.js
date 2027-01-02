@@ -144,7 +144,7 @@ const enregistrer = () => { persist(); render(); drawEpreuves(); sync(); };
 
 /* ---------- fiche d'une épreuve ou d'un axe ---------- */
 const QUI = { h: 'Hommes', f: 'Femmes' };
-const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'élite'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '97 %', '99,7 %'];
+const NIVEAUX = ['débutant régulier', 'en progrès', 'bon niveau', 'très fort', 'exceptionnel', 'élite'], BATTUS = ['20 %', '40 %', '60 %', '80 %', '96 %', '99,7 %'];
 const brut = (unit, v) => TEMPS.includes(unit) && v >= 60 ? duree(v) : plain(v);
 // Les seuils à modifier. Ceux que l'appli avait déduits restent vides, pour être recalculés.
 function casesDe(t, who) {
