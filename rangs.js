@@ -22,7 +22,7 @@ const TEMPS = ['chrono', 'tenue'];
 // Deux barèmes, h et f, sans tenir compte du poids ni de l'âge. approx : rangs dont le seuil est estimé.
 // null en tête : trop peu de gens y arrivent pour départager ces rangs. Sous le premier seuil écrit, pas de rang.
 const TOUS = [0, 1, 2, 3, 4, 5];
-const SPRINT = 'A : sprints mis au même niveau entre eux par les points World Athletics. S : niveau Régional 1 de la FFA. Le reste suit la courbe du 5 km : plus on va vite, moins il faut gagner de temps.';
+const SPRINT = 'Repères réglés à la main chez les hommes : 12 s au 100 m et 54,4 s au 400 m pour S, 12,8 s et 59 s encore dans B. Les quatre distances sont mises au même niveau par les points World Athletics. Z et seuils femmes : estimés.';
 const EPREUVES0 = {
   couche: { auto: 'muscu|Développé couché', name: 'Développé couché', axis: 'force', unit: 'kg', approx: [5], src: 'Strength Level jusqu’à S. Z : total demandé pour les Mondiaux, moins de 105 kg (hommes) ou 84 kg (femmes).', marks: { h: [70, 87.5, 102.5, 120, 160, 220], f: [32.5, 45, 55, 67.5, 97.5, 130] } },
   terre: { auto: 'muscu|Soulevé de terre', name: 'Soulevé de terre', axis: 'force', unit: 'kg', approx: [5], src: 'Calé sur les compétiteurs français (OpenPowerlifting) jusqu’à A. S : bat 96 % des pratiquants (Strength Level). Z : total demandé pour les Mondiaux, moins de 105 kg (hommes) ou 84 kg (femmes).', marks: { h: [112.5, 140, 162.5, 192.5, 260, 360], f: [62.5, 85, 102.5, 120, 165, 230] } },
@@ -33,10 +33,10 @@ const EPREUVES0 = {
   longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', approx: [4, 5], age: 'longueur', src: 'Enquête nationale japonaise 2025, adultes de 20 à 39 ans qui font du sport au moins 3 fois par semaine : 224 cm de moyenne (hommes), 171 cm (femmes). S et Z estimés.', marks: { h: [203, 218, 231, 245, 283, 320], f: [151, 165, 177, 191, 226, 265] } },
   triple: { coef: 0.5, name: 'Triple bond sans élan', axis: 'explosivite', unit: 'cm', approx: TOUS, age: 'longueur', src: 'Estimé à partir du saut en longueur sans élan et de repères d’entraîneurs.', marks: { h: [570, 620, 670, 725, 840, 950], f: [425, 470, 510, 565, 690, 780] } },
   epaule: { off: true, auto: 'muscu|Épaulé debout', age: 'puissance', name: 'Épaulé debout (power clean)', axis: 'explosivite', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [65, 80, 95, 112.5, 140, 210], f: [40, 50, 57.5, 70, 85, 130] } },
-  m60: { name: '60 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [10.05, 9.45, 9, 8.5, 7.6, 7.15], f: [11.7, 10.9, 10.25, 9.6, 8.4, 7.75] } },
-  m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [15.7, 14.7, 13.9, 13.1, 11.6, 10.85], f: [18, 16.85, 15.9, 14.9, 13.1, 12.1] } },
-  m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [33.4, 31.1, 29.2, 27.2, 23.7, 21.9], f: [39.3, 36.5, 34.3, 31.9, 27.7, 25.4] } },
-  m400: { coef: 0.5, name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [72.5, 68, 64.5, 61, 54.4, 51], f: [89, 83, 78, 73, 64, 59] } },
+  m60: { name: '60 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [9.5, 8.95, 8.55, 8.1, 7.7, 7.25], f: [11, 10.3, 9.8, 9.25, 8.65, 8] } },
+  m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [15, 14.1, 13.4, 12.7, 12, 11.2], f: [17.2, 16.15, 15.3, 14.4, 13.5, 12.5] } },
+  m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [31.1, 29.1, 27.6, 26, 24.5, 22.8], f: [35.4, 33.2, 31.5, 29.6, 27.7, 25.5] } },
+  m400: { coef: 0.5, name: '400 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [69.5, 65, 61.5, 58, 54.4, 50.5], f: [84, 78, 73.5, 69, 64, 58.5] } },
   km1: { coef: 0.5, name: '1 km', axis: 'endurance', unit: 'chrono', approx: TOUS, src: 'A : même niveau que le 5 km selon les points World Athletics. Le reste suit la courbe du 5 km.', marks: { h: [260, 235, 215, 195, 170, 145], f: [294, 269, 249, 228, 200, 173] } },
   km5: { name: '5 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level jusqu’à A. S : bat 96 % des coureurs. Z : même rareté que les Z de force et de répétitions.', marks: { h: [1578, 1426, 1308, 1186, 1035, 880], f: [1908, 1720, 1572, 1418, 1220, 1025] } },
   km10: { coef: 1.5, name: '10 km', axis: 'endurance', unit: 'chrono', approx: [5], src: 'Running Level jusqu’à A. S : bat 96 % des coureurs. Z : même rareté que les Z de force et de répétitions.', marks: { h: [3374, 3048, 2793, 2525, 2180, 1845], f: [3906, 3534, 3245, 2944, 2565, 2175] } },

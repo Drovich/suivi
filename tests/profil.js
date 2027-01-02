@@ -43,11 +43,13 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await perf('km5',{min:'27',sec:'0'});assert.equal(await rank('km5'),'E');assert((await ep('km5').textContent()).includes('42 s de moins pour D'));
  await perf('km5',{min:'23',sec:'0'});assert.equal(await rank('km5'),'C');assert.equal(await ep('km5').locator('.item').count(),2);
  await perf('detente',{v:'55'});assert.equal(await rank('detente'),'C');
- await perf('m400',{min:'1',sec:'7'});assert.equal(await rank('m400'),'C');
+ await perf('m400',{min:'1',sec:'3'});assert.equal(await rank('m400'),'C');
  await perf('tractions',{v:'12'});await perf('muscleup',{v:'0'});assert.equal(await rank('tractions'),'C');assert.equal(await rank('muscleup'),'–');
  {const s=await ep('muscleup').textContent();assert(s.includes('Pas de rang')&&s.includes('encore 1 rep pour C')&&!s.includes('trop vieille'),s);}
  // zéro muscle-up compte pour la confiance, pas pour la moyenne
  assert.deepEqual(await q.evaluate(()=>{const x=bilan().axes.find(a=>a.a.id==='maitrise'),m=x.list.find(y=>y.t.id==='muscleup');return [x.done,x.c===x.list.find(y=>y.t.id==='tractions').c,m.record,m.f];}),[1,true,null,1]);
+ // repères de sprint : 12,8 s et 59 s sont encore B, 12 s et 54,4 s font S
+ assert.deepEqual(await q.evaluate(()=>[['m100',12.8],['m400',59],['m100',12],['m400',54.4],['couche',110],['couche',120],['couche',160],['muscleup',3],['pompes',75]].map(([id,v])=>rangDe(cote(epreuveDef(id),v))).join('')),'BBSSBASBS');
  // un temps vide est refusé
  await openEp('m100');await ep('m100').locator('.perf button').click();assert((await ep('m100').textContent()).includes('Indique un temps'));await shot('p1');
  await q.click('#nav-profil [data-tab=profil]');assert(!(await q.textContent('#profil')).includes('provisoire'));assert.equal(await q.locator('.toile .point').count(),5);
