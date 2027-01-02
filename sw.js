@@ -1,5 +1,5 @@
 // Garde l'application sur le téléphone. Change VERSION à chaque mise à jour.
-const VERSION = 'suivi-0.49.2';
+const VERSION = 'suivi-0.50.0';
 const FILES = ['./', 'index.html', 'style.css', 'program.js', 'exercises.js', 'main3d.js', 'schemas.js', 'app.js', 'serie.js', 'bilan.js', 'charge.js', 'muscles.js', 'courbes.js', 'alertes.js', 'douleurs.js', 'matin.js', 'evolution.js', 'rangs.js', 'profil.js', 'plan.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
