@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- quelles douleurs suivre : d'après ce qui est fait ---------- */
-// En renfo et aux étirements, les exercices choisis décident. Ailleurs, l'activité a ses zones, et un exercice peut en ajouter.
-const SELON_EXOS = ['renfo', 'etirements'];
+// En renfo, en musculation et aux étirements, les exercices choisis décident. Ailleurs, l'activité a ses zones, et un exercice peut en ajouter.
+const SELON_EXOS = ['renfo', 'muscu', 'etirements'];
 // Zones directement chargées ; à défaut, les plus chargées ; et un peu chargées seulement si elles sont déjà douloureuses.
 function zonesSuivies(poids) {
   const on = zoneIds().filter(z => poids[z] > 0), top = Math.min(1, Math.max(0, ...on.map(z => poids[z])));

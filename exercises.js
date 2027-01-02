@@ -86,6 +86,26 @@ Object.assign(DESCRIPTIONS, {
   'Anges au mur': ['Dos, tête et bas du dos contre le mur, bras en chandelier : fais glisser les bras vers le haut puis redescends sans décoller.', '2 fois 10 répétitions lentes, sans cambrer. Ne force pas l’amplitude.'],
 });
 
+/* ---------- musculation ---------- */
+const FORCE = 'Charge qui laisse 1 à 3 répétitions en réserve, 2 à 3 min de repos.';
+const AU_CORPS = 'Séries nettes, en gardant 1 à 2 répétitions en réserve.';
+EXERCISES.muscu = ['Développé couché', 'Développé militaire', 'Squat', 'Soulevé de terre', 'Épaulé debout', 'Dips', 'Muscle-up', 'Squat au poids du corps', 'Pistol squat', 'Toes to bar', 'Gainage sur les avant-bras'];
+Object.assign(DESCRIPTIONS, {
+  'Développé couché': ['Allongé, pieds au sol, omoplates serrées : la barre descend au milieu de la poitrine puis remonte bras tendus.', FORCE + ' Avec une barre lourde, quelqu’un pour parer ou des sécurités réglées.'],
+  'Développé militaire': ['Debout, barre sur le haut de la poitrine : tu la pousses au-dessus de la tête, la tête repasse sous la barre en haut.', FORCE + ' Fessiers et ventre serrés pour ne pas cambrer.'],
+  'Squat': ['Barre sur le haut du dos : le bassin descend jusqu’à ce que les cuisses soient au moins à l’horizontale, puis tu remontes.', FORCE + ' Genoux dans l’axe des pieds, talons au sol.'],
+  'Soulevé de terre': ['Barre au-dessus du milieu du pied, dos plat : tu pousses le sol et tu te redresses, la barre longe les jambes.', FORCE + ' Le dos ne s’arrondit pas ; sinon, moins lourd.'],
+  'Épaulé debout': ['Barre au sol : tu la tires, puis d’une extension vive des hanches tu la reçois sur les épaules, jambes à demi fléchies.', 'Séries de 1 à 3, vitesse avant la charge, 2 à 3 min de repos. Apprends le geste avec une barre légère.'],
+  'Dips': ['Aux barres parallèles : bras tendus, tu descends jusqu’aux coudes à angle droit ou un peu plus, puis tu remontes.', AU_CORPS + ' Épaules basses ; une douleur devant l’épaule limite la descente.'],
+  'Muscle-up': ['Suspendu, une traction explosive jusqu’au bas de la poitrine, le buste passe par-dessus la barre, puis tu pousses bras tendus.', AU_CORPS + ' Demande de solides tractions et dips ; monte les deux coudes ensemble.'],
+  'Squat au poids du corps': ['Debout, le bassin descend jusqu’aux cuisses au moins à l’horizontale, puis tu remontes, sans pause.', AU_CORPS + ' Talons au sol, genoux dans l’axe des pieds.'],
+  'Pistol squat': ['Sur une jambe, l’autre tendue devant : tu descends le plus bas possible et tu remontes. Les reps comptent par jambe.', AU_CORPS + ' Pour commencer, tiens un support ou descends sur une box.'],
+  'Toes to bar': ['Suspendu à la barre, tu enroules le bassin pour amener les orteils toucher la barre, puis tu redescends sans te balancer.', AU_CORPS + ' Genoux pliés tant que la version jambes tendues ne passe pas.'],
+  'Gainage sur les avant-bras': ['Sur les avant-bras et la pointe des pieds, coudes sous les épaules, corps droit de la tête aux talons.', 'Serre le ventre et les fessiers, respire, arrête quand le bassin tombe.'],
+});
+// Réglages de départ différents du cas général (séries, répétitions, lest).
+const COLS0 = { 'Gainage sur les avant-bras': { sets: true, count: 's', load: false }, 'Squat au poids du corps': { sets: true, count: 'reps', load: false } };
+
 // Vidéos YouTube : des formats courts (Shorts, 3 min au plus) autant que possible. Modifiable dans la fiche.
 const SHORTS = {
   'Iso pronation': 'V2zTo9dkzyI',
@@ -121,6 +141,16 @@ const SHORTS = {
   'Rocking pied haut': 'EyNXOdh_g6U',
   'Pont': 'zncklPkwbXk',
   'Dead hang': 'bDSqVe4b9pA',
+  'Développé couché': 'hWbUlkb5Ms4',
+  'Développé militaire': 'afR3tPH6y_g',
+  'Squat': 'TJnFXqdOKyE',
+  'Soulevé de terre': 'ZaTM37cfiDs',
+  'Dips': 'ekgvqS_4Ee4',
+  'Muscle-up': 'ZIAhOKnpAhU',
+  'Squat au poids du corps': '8AL_ZBkKNbU',
+  'Pistol squat': 'LPCVettK7lg',
+  'Toes to bar': '6A4kcDN0BZs',
+  'Gainage sur les avant-bras': '9j8-dM55J0M',
 };
 const VIDEOS = {
   'Pronation lente': 'HorYtWJsBz8',
@@ -129,6 +159,7 @@ const VIDEOS = {
   'Abrahangs (10 s)': 'sBTI9qiH4UE',
   'Head to toe': 'PYEDIeA_y5U',
   'Squat profond': 'HphjIHFGhSI',
+  'Épaulé debout': 'E2z5zK5V-MM',
 };
 const LONGUES = [VIDEO, 'https://www.youtube.com/watch?v=sBTI9qiH4UE'];
 for (const [name, id] of Object.entries(SHORTS)) DESCRIPTIONS[name][2] = 'https://www.youtube.com/shorts/' + id;
@@ -136,9 +167,10 @@ for (const [name, id] of Object.entries(VIDEOS)) DESCRIPTIONS[name][2] = 'https:
 
 /* ---------- temps sous tension : des ordres de grandeur, recalculés à partir des séances ---------- */
 // Étirements faits un côté puis l'autre : le temps compte double.
-const PAR_COTE = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Head to toe', 'Ouverture au mur', 'Montée de pied sans les mains', 'Rocking pied haut'];
+const PAR_COTE = ['Fente basse', 'Demi grand écart', 'Écart avant-arrière soutenu', 'Head to toe', 'Ouverture au mur', 'Montée de pied sans les mains', 'Rocking pied haut', 'Pistol squat'];
 // Secondes sous tension pour une répétition (les exercices comptés en secondes n'en ont pas besoin).
 const TEMPO = {
+  'Développé couché': 3.5, 'Développé militaire': 3.5, 'Squat': 4, 'Soulevé de terre': 4, 'Épaulé debout': 3, 'Dips': 3, 'Muscle-up': 4, 'Squat au poids du corps': 2.5, 'Pistol squat': 4, 'Toes to bar': 3,
   'Iso pronation': 3, 'Iso cupping': 3, 'Iso back pressure': 3, 'Iso side pressure': 3,
   'Pronation lente': 6, 'Cupping lent': 6, 'Back pressure lent': 6, 'Supination / hook': 6, 'Hammer curl': 4,
   'Extension du poignet': 4, 'Ouverture des doigts': 3, 'Rotation externe épaule': 4, 'Triceps poulie': 3, 'Face pull': 3, 'Pompes': 2.5, 'Élévations en Y': 4,

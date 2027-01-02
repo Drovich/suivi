@@ -23,6 +23,10 @@ const MUSCLES_EX = {
   'Ouverture au mur': P('pecs', 'epaules'), 'Anges au mur': P('', 'epaules hautdos pecs'), 'Head to toe': P('ischios', 'lombaires mollets'),
   'Éléphant walk': P('ischios', 'lombaires mollets'), 'Pince debout': P('ischios', 'lombaires mollets'), 'Pince assise': P('ischios', 'lombaires'), 'Montée de pied sans les mains': P('', 'adduct fessiers ischios'),
   'Rocking pied haut': P('fessiers', 'adduct ischios'), 'Squat profond': P('', 'adduct mollets fessiers'), 'Pont': P('flechH', 'epaules abdos'), 'Dead hang': P('dorsaux epaules'),
+  'Développé couché': P('pecs triceps', 'epaules'), 'Développé militaire': P('epaules triceps', 'abdos'), 'Squat': P('quadri fessiers', 'adduct lombaires'),
+  'Soulevé de terre': P('ischios fessiers lombaires', 'hautdos doigts quadri'), 'Épaulé debout': P('fessiers quadri hautdos', 'ischios lombaires epaules'), 'Dips': P('triceps pecs', 'epaules'),
+  'Muscle-up': P('dorsaux triceps biceps', 'pecs hautdos abdos'), 'Squat au poids du corps': P('quadri', 'fessiers adduct'), 'Pistol squat': P('quadri fessiers', 'adduct abdos'),
+  'Toes to bar': P('abdos flechH', 'dorsaux doigts'), 'Gainage sur les avant-bras': P('abdos', 'lombaires epaules'),
   // séances sans liste d'exercices
   'Tractions': P('dorsaux biceps', 'hautdos doigts'), 'Bloc': P('doigts', 'dorsaux biceps abdos'), 'Bras de fer': P('pronat flechP doigts biceps', 'dorsaux deviat pecs epaules'),
 };
@@ -54,7 +58,7 @@ $('lib').addEventListener('click', ev => {
 // Chaque max est daté et gardé à part de la fiche : une séance se compare au dernier max connu ce jour-là.
 const LOURD = 85, TENDON = '3 à 5 min';
 // Part du poids du corps soulevée en plus du lest.
-const CORPS = { 'Suspensions doigts': 1, 'Blocage un bras': 1, 'Traction un bras assistée': 1, 'Pompes': 0.65 };
+const CORPS = { 'Suspensions doigts': 1, 'Blocage un bras': 1, 'Traction un bras assistée': 1, 'Pompes': 0.65, 'Dips': 1, 'Muscle-up': 1 };
 const maxId = (cat, name) => 'max:' + libKey(cat, name);
 const maxList = (cat, name) => Object.values(data.lib.values).filter(v => !v.deleted && v.metric === maxId(cat, name)).sort((a, b) => a.date.localeCompare(b.date));
 const maxAt = (list, date) => list.filter(v => v.date <= date).pop() || list[0];

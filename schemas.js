@@ -56,7 +56,55 @@ function sangle(k) {
     + brins.map(d => `<path class="hot" d="${d}"/>`).join('') + mot(182, 228, `Sangle ${ou}`, 'middle'));
 }
 
+// Barre chargée vue de profil.
+const disque = (x, y, r = 15) => `<circle class="deco" fill="none" stroke-width="3" cx="${x}" cy="${y}" r="${r}"/><circle class="deco" fill="none" stroke-width="3" cx="${x}" cy="${y}" r="2"/>`;
+// Deux positions côte à côte, centrées sur 90 et 280.
+const paire = f => f(90, 0) + f(280, 1);
+
 const SCHEMAS = {
+  /* musculation */
+  'Développé couché': dessin('Allongé sur un banc, la barre descend à la poitrine puis remonte bras tendus', 246, sol(214)
+    + paire((x, i) => gris(`M${x - 66} 168H${x + 16}M${x - 52} 168V212M${x + 2} 168V212`, 6)
+      + corps({ hip: [x + 6, 158], lean: -90, pieds: [[x + 52, 210, -1]], mains: [[x - 44, i ? 106 : 138, i ? 1 : -1]], hot: ['bras0'] }) + disque(x - 44, i ? 106 : 138))
+    + vers(130) + deux(236, 'Barre à la poitrine', 'Bras tendus'), 70),
+  'Développé militaire': dessin('Debout, la barre part des épaules et finit au-dessus de la tête', 246, sol(214)
+    + paire((x, i) => corps({ hip: [x, 128], pieds: [[x + 6, 210], [x - 6, 210]], mains: [i ? [x + 2, 24, 1] : [x + 18, 74, 1]], hot: ['bras0'] }) + disque(i ? x + 2 : x + 18, i ? 24 : 74))
+    + vers(110) + deux(236, 'Aux épaules', 'Au-dessus de la tête')),
+  'Squat': dessin('Barre sur le haut du dos, cuisses à l’horizontale puis debout', 246, sol(214)
+    + corps({ hip: [90, 128], pieds: [[94, 210, -1], [84, 210, -1]], mains: [[82, 78, -1]] }) + disque(82, 76)
+    + corps({ hip: [256, 170], lean: 38, pieds: [[288, 210, -1]], mains: [[278, 130, -1]], hot: ['cuisse0'] }) + disque(279, 128)
+    + vers(110) + deux(236, 'Barre sur le dos', 'Cuisses à l’horizontale')),
+  'Soulevé de terre': dessin('Barre au sol, dos plat, puis debout la barre contre les cuisses', 246, sol(214)
+    + corps({ hip: [66, 156], lean: 58, pieds: [[104, 210, -1]], mains: [[112, 184, 1]], hot: ['cuisse0', 'buste'] }) + disque(112, 186, 27)
+    + corps({ hip: [280, 128], pieds: [[284, 210, -1], [274, 210, -1]], mains: [[286, 128, 1]] }) + disque(286, 130, 27)
+    + vers(110) + deux(236, 'Dos plat', 'Hanches tendues')),
+  'Épaulé debout': dessin('La barre part du sol et finit sur les épaules, jambes à demi fléchies', 246, sol(214)
+    + corps({ hip: [66, 156], lean: 58, pieds: [[104, 210, -1]], mains: [[112, 184, 1]], hot: ['cuisse0', 'buste'] }) + disque(112, 186, 27)
+    + corps({ hip: [268, 148], lean: 12, pieds: [[286, 210, -1]], mains: [[298, 100, 1]], hot: ['cuisse0'] }) + disque(298, 98, 20)
+    + vers(110) + deux(236, 'Tirage depuis le sol', 'Réception aux épaules')),
+  'Dips': dessin('Aux barres parallèles, bras tendus puis coudes pliés à angle droit', 246, sol(214)
+    + paire((x, i) => gris(`M${x - 34} 130H${x + 34}M${x + 28} 130V212`, 5)
+      + corps(i ? { hip: [x - 10, 156], lean: 22, pieds: [[x - 46, 196, -1]], mains: [[x, 130, 1]], hot: ['bras0'] } : { hip: [x, 128], pieds: [[x - 36, 184, -1]], mains: [[x + 2, 130, 1]], hot: ['bras0'] }))
+    + vers(100) + deux(236, 'Bras tendus', 'Coudes pliés'), 30),
+  'Muscle-up': dessin('De la suspension à l’appui au-dessus de la barre', 270, sol(250)
+    + paire((x, i) => gris(`M${x + 36} 112V248`, 4) + rond([x, 112], 5, 'deco')
+      + corps(i ? { hip: [x - 10, 108], lean: 10, pieds: [[x - 4, 190, -1]], mains: [[x, 112, 1]], hot: ['bras0'] } : { hip: [x, 214], pieds: [[x - 30, 236, 1]], mains: [[x, 112, 1]], hot: ['buste', 'bras0'] }))
+    + vers(130) + deux(264, 'Suspendu', 'En appui'), 20),
+  'Squat au poids du corps': dessin('Debout puis cuisses à l’horizontale, bras devant', 246, sol(214)
+    + corps({ hip: [90, 128], pieds: [[94, 210, -1], [84, 210, -1]], mains: [[96, 128, 1]] })
+    + corps({ hip: [256, 170], lean: 36, pieds: [[288, 210, -1]], mains: [[340, 130, 1]], hot: ['cuisse0'] })
+    + vers(120) + deux(236, 'Debout', 'Cuisses à l’horizontale'), 30),
+  'Pistol squat': dessin('Sur une jambe, l’autre tendue devant, descente puis remontée', 246, sol(214)
+    + corps({ hip: [76, 128], pieds: [[78, 210, -1], [150, 172, -1]], mains: [[128, 80, 1]], hot: ['cuisse0'] })
+    + corps({ hip: [256, 184], lean: 42, pieds: [[286, 210, -1], [338, 188, -1]], mains: [[342, 140, 1]], hot: ['cuisse0'] })
+    + vers(120) + deux(236, 'Une jambe devant', 'Le plus bas possible'), 30),
+  'Toes to bar': dessin('Suspendu à la barre, les orteils montent jusqu’à la toucher', 260, sol(240)
+    + gris('M60 40H120', 7) + gris('M250 40H310', 7) + corps({ hip: [90, 146], pieds: [[94, 226, -1]], mains: [[90, 44, 1]], hot: ['buste'] })
+    + corps({ hip: [218, 104], lean: 80, head: [282, 106], pieds: [[284, 44, -1]], mains: [[280, 44, 1]], hot: ['buste'] })
+    + vers(140) + deux(254, 'Suspendu', 'Orteils à la barre'), 20),
+  'Gainage sur les avant-bras': dessin('Corps droit en appui sur les avant-bras et la pointe des pieds', 176, sol(150, 40, 340)
+    + corps({ hip: [184, 122], lean: 78, pieds: [[102, 146, 1, 75]], mains: [[262, 146, 1]], hot: ['buste'] }) + mot(190, 170, 'Corps droit de la tête aux talons', 'middle'), 70),
+
   /* étirements */
   'Dead hang': dessin('Suspendu à une barre, bras tendus, les côtés du dos étirés', 240, `
     <path class="deco" stroke-width="7" d="M110 30H270"/>

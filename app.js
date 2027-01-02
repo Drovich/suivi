@@ -106,6 +106,7 @@ const TYPE_DEFS = {
   bras: { name: 'Bras de fer', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow'] },
   bloc: { name: 'Bloc', fields: ['duration', 'effort'], zones: ['arm', 'elbow', 'fingers'] },
   renfo: { name: 'Renfo', fields: ['duration', 'effort', 'exercises'], zones: ['arm', 'elbow', 'fingers'] },
+  muscu: { name: 'Musculation', fields: ['duration', 'effort', 'exercises'], zones: ['elbow', 'shoulder', 'knee'] },
   etirements: { name: 'Étirements', fields: ['duration', 'exercises'], zones: ['shoulder', 'hip'] },
   course: { name: 'Course', fields: ['duration', 'distance'], zones: ['arm', 'elbow'] },
   autre: { name: 'Autre', fields: ['duration', 'effort'], zones: ['arm', 'elbow'] },
@@ -226,7 +227,7 @@ function infoHtml(cat, name) {
     || '<p class="mut">Pas encore de description. Tu peux l’ajouter dans l’onglet Exercices.</p>') + maxText(cat, name) + musclesText(cat, name) + schemaHtml(name);
 }
 // Les cases d'un exercice : séries, répétitions ou secondes, lest.
-const exCols = (cat, name) => saved('exercises', cat, name)?.cols
+const exCols = (cat, name) => saved('exercises', cat, name)?.cols || COLS0[name]
   || { sets: true, count: cat === 'etirements' && !MOUVEMENTS.includes(name) ? 's' : 'reps', load: cat !== 'etirements' };
 function dose(l, cat) {
   const n = l.reps == null ? '' : l.reps + (exCols(cat, l.name).count === 's' ? ' s' : '');

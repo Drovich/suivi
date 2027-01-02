@@ -1,9 +1,9 @@
 'use strict';
 /* ---------- charge : durée × intensité, estimée quand rien n'est rempli ---------- */
 // Seul ce qui est tapé est enregistré. Les estimations sont recalculées à chaque affichage.
-const EFFORT0 = { bras: 7, bloc: 7, renfo: 5, etirements: 2, course: 5, tractions: 8, pompes: 5 };
-const DUREE0 = { bras: 180, bloc: 60, renfo: 30, etirements: 10, course: 30, tractions: 20, pompes: 5 };
-const PAUSE0 = { tractions: 120, renfo: 60, bras: 120, pompes: 60, etirements: 0 }; // secondes supposées entre deux séries
+const EFFORT0 = { bras: 7, bloc: 7, renfo: 5, muscu: 7, etirements: 2, course: 5, tractions: 8, pompes: 5 };
+const DUREE0 = { bras: 180, bloc: 60, renfo: 30, muscu: 60, etirements: 10, course: 30, tractions: 20, pompes: 5 };
+const PAUSE0 = { tractions: 120, renfo: 60, muscu: 150, bras: 120, pompes: 60, etirements: 0 }; // secondes supposées entre deux séries
 // Part de la séance où les muscles forcent vraiment, pour une intensité de 7.
 const PART_ACTIVE = { bras: 0.06, bloc: 0.12 };
 // La valeur habituelle : médiane des 5 dernières séances de ce type où la case est remplie.

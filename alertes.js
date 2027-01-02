@@ -8,7 +8,7 @@ const NIVEAU = ['', 'À surveiller', 'Allège', 'Évite'];
 const CONTRAINTE = { doigts: { fingers: 1, arm: 1 }, flechP: { arm: 1, elbow: 1, wrist: 1 }, extens: { arm: 1, elbow: 1, wrist: 0.5 }, pronat: { arm: 1, elbow: 1, wrist: 0.5 }, supin: { arm: 1, elbow: 1, wrist: 0.5 },
   deviat: { wrist: 1, arm: 1 }, biceps: { elbow: 1 }, triceps: { elbow: 0.5 }, epaules: { shoulder: 1 }, coiffe: { shoulder: 1 }, pecs: { shoulder: 0.5 }, dorsaux: { shoulder: 0.5 },
   adduct: { hip: 1 }, flechH: { hip: 1 }, fessiers: { hip: 0.5 }, ischios: { hip: 0.5 }, quadri: { knee: 1 } };
-const EN_PLUS = { Pompes: { wrist: 1 }, Tractions: { elbow: 1 }, Bloc: { elbow: 1, wrist: 0.5, shoulder: 0.5 }, 'Bras de fer': { elbow: 1, wrist: 1, shoulder: 0.5 } };
+const EN_PLUS = { Pompes: { wrist: 1 }, Dips: { shoulder: 1 }, 'Développé couché': { shoulder: 1, wrist: 0.5 }, 'Développé militaire': { wrist: 0.5 }, 'Muscle-up': { elbow: 1, shoulder: 1 }, Tractions: { elbow: 1 }, Bloc: { elbow: 1, wrist: 0.5, shoulder: 0.5 }, 'Bras de fer': { elbow: 1, wrist: 1, shoulder: 0.5 } };
 // Exercices légers, souvent faits pour prévenir : un cran de mise en garde en moins, comme les étirements.
 const DOUX = ['Élastique rising', 'Élastique pronation haute', 'Élastique pronation moyenne', 'Élastique pronation basse', 'Extension du poignet', 'Ouverture des doigts', 'Rotation externe épaule', 'Abrahangs (10 s)', 'Face pull', 'Élévations en Y'];
 
