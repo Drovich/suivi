@@ -2,7 +2,7 @@
 /* ---------- mon profil : la toile, les épreuves et leurs seuils ---------- */
 let fiche = null; // formulaire ouvert : une épreuve ou un axe
 const epOpen = new Set(), saisies = {}; // épreuves dépliées, perfs commencées
-const gens = t => (versus() === 'f' ? 'des femmes' : 'des hommes') + (trancheAge() ? ' ' + AGES[trancheAge()][2] : '') + (t?.tous ? '' : ' qui s’entraînent');
+const gens = (t, pese) => (versus() === 'f' ? 'des femmes' : 'des hommes') + (trancheAge() ? ' ' + AGES[trancheAge()][2] : '') + (pese ? (trancheAge() ? ', ' : ' ') + 'de ' + classeTxt() : '') + (t?.tous ? '' : ' qui s’entraînent');
 // Le rang en un mot.
 const enMot = c => etage(c) ? NIVEAUX[etage(c) - 1] : 'débutant', EnMot = c => enMot(c)[0].toUpperCase() + enMot(c).slice(1);
 // Sous 20 % de confiance, la lettre pâlit et porte un « ? ».
@@ -15,10 +15,10 @@ const etoile = (x, y, r) => `<path class="etoile" d="M${x} ${y - r}Q${x} ${y} ${
 const lettre = (c, conf = 1, cls = '') => c == null ? `<span class="rang r-vide">–</span>` : `<span class="rang r-${rangDe(c)} ${cls}${conf < DOUTE ? ' doute' : ''}${eclat(conf)}">${ecrit(c, conf)}${cls === 'prov' ? cadre(conf) : ''}</span>`;
 const barre = c => `<progress max="1" value="${etage(c) === 6 ? 1 : (c - etage(c)).toFixed(3)}"></progress>`;
 // Ce qu'il manque pour le rang suivant.
-function suite(t, v) {
-  const c = cote(t, v), i = c == null ? premier(seuils(t)) : etage(c);
+function suite(t, v, kg) {
+  const c = cote(t, v, kg), i = c == null ? premier(seuils(t, kg)) : etage(c);
   if (i === 6) return 'rang maximal';
-  const gap = Math.abs(seuils(t)[i] - v), n = TEMPS.includes(t.unit) ? duree(gap) : montre({ unit: t.unit === 'lest' ? 'kg' : t.unit }, gap);
+  const gap = Math.abs(seuils(t, kg)[i] - v), n = TEMPS.includes(t.unit) ? duree(gap) : montre({ unit: t.unit === 'lest' ? 'kg' : t.unit }, gap);
   return t.unit === 'chrono' ? `${n} de moins pour ${RANGS[i + 1]}` : `encore ${n} pour ${RANGS[i + 1]}`;
 }
 
@@ -73,21 +73,24 @@ function drawBadge(b) {
   el.className = b.c == null ? 'r-vide' : 'r-' + rangDe(b.c) + (b.conf < REMPLI ? ' prov' : '') + (b.conf < DOUTE ? ' doute' : '') + eclat(b.conf);
   el.setAttribute('aria-label', (auProfil() ? 'Revenir au suivi' : 'Mon profil') + (b.c == null ? '' : ', rang ' + rangDe(b.c) + (b.conf < DOUTE ? ' à confirmer' : '')));
 }
-const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><select data-bareme="who" aria-label="Hommes ou femmes">${options([['h', 'Hommes'], ['f', 'Femmes']], versus())}</select><select data-bareme="age" aria-label="Tranche d’âge">${options(AGES, AGES[trancheAge()][0])}</select></div>`;
+const choixBareme = () => `<div class="versus"><span class="mut">Comparé aux</span><select data-bareme="who" aria-label="Hommes ou femmes">${options([['h', 'Hommes'], ['f', 'Femmes']], versus())}</select><select data-bareme="age" aria-label="Tranche d’âge">${options(AGES, AGES[trancheAge()][0])}</select></div>
+  <div class="chips petits categorie" role="group" aria-label="Poids"><button type="button" data-categorie="" class="${maCategorie ? '' : 'on'}" aria-pressed="${!maCategorie}">Absolu</button><button type="button" data-categorie="1" class="${maCategorie ? 'on' : ''}" aria-pressed="${maCategorie}">Ma catégorie : ${classeTxt()}</button></div>
+  ${maCategorie ? `<div class="card"><div class="mut">Axes où le poids change les seuils</div><div class="checks">${axesPoids().map(a => `<label><input type="checkbox" data-poids="${esc(a)}" ${poidsActif(a) ? 'checked' : ''}> ${esc(axeDef(a).name)}${experimental(a) ? ' <span class="warn">expérimental</span>' : ''}</label>`).join('')}</div>
+    <p class="hint">Les autres axes gardent le même barème à tout poids. Ton poids (${plain(data.settings.bw)} kg) se change dans les réglages. Chaque nouvelle perf garde celui du jour.</p></div>` : ''}`;
 function profilHtml(b) {
   const low = b.axes.filter(x => !x.a.apart && x.list.length).sort((x, y) => x.conf - y.conf)[0], nom = x => esc((x.a.short || x.a.name).toLowerCase());
   const empty = b.axes.filter(x => !x.a.apart && x.list.length && x.c == null);
   const head = b.c == null
     ? '<b>Ta toile est vide</b><p class="mut">Ajoute une perf que tu connais déjà. Une seule épreuve par axe suffit pour avoir un rang global.</p><button type="button" data-aller>Ajouter une perf</button>'
-    : `<div class="tete">${sceau(b.c, b.conf)}<div><b>Rang global</b><div>${b.conf < DOUTE ? 'À confirmer : pas assez de perfs récentes.' : `${EnMot(b.c)}, comparé à ${gens()}`}</div>${b.bonus >= 0.05 ? `<div class="mut">Bonus d’athlète complet : +${plain(Math.round(b.bonus * 20) / 20)} rang${b.bonus > BONUS * 0.95 ? '' : `, sur ${plain(BONUS)} possible`}</div>` : ''}${confTxt(b.conf)}
+    : `<div class="tete">${sceau(b.c, b.conf)}<div><b>${maCategorie ? 'Dans ma catégorie' : 'Rang global'}</b>${maCategorie ? `<div class="mut">En absolu : ${ecrit(...(a => [a.c, a.conf])(enAbsolu(bilan)))}</div>` : ''}<div>${b.conf < DOUTE ? 'À confirmer : pas assez de perfs récentes.' : `${EnMot(b.c)}, comparé à ${gens(null, maCategorie)}`}</div>${b.bonus >= 0.05 ? `<div class="mut">Bonus d’athlète complet : +${plain(Math.round(b.bonus * 20) / 20)} rang${b.bonus > BONUS * 0.95 ? '' : `, sur ${plain(BONUS)} possible`}</div>` : ''}${confTxt(b.conf)}
       ${b.conf >= 1 ? '' : `<div class="mut">${empty.length ? `Il manque ${empty.map(nom).join(', ')}.` : `Pour la faire monter : une perf récente en ${nom(low)}.`}</div>`}</div></div>`;
   const old = toileAvant(b);
   return `${choixBareme()}<div class="card">${head}${toile(b.axes, old)}${old && toile(b.axes) ? `<div class="hint centre">En gris : le ${esc(longDate(old.date))}</div>` : ''}
       <details class="regle"><summary>Comment c’est calculé ?</summary><ul><li>Une perf perd du poids avec l’âge. Elle en perd la moitié en ${esc(b.axes.map(x => `${VIES.find(v => v[0] === vieAxe(x.a.id))?.[1] || vieAxe(x.a.id) + ' mois'} (${(x.a.short || x.a.name).toLowerCase()})`).join(', '))}, et ne compte plus après trois fois et demie ce délai. Ça se change dans « Gérer les épreuves ».</li><li>Une perf récente moins bonne fait baisser le niveau peu à peu, le vieux record s’efface doucement.</li><li>Dans un axe, les bons rangs pèsent un peu plus : ×1,3 pour B, ×1,5 pour S.</li><li>Un axe est sûr à 100 % avec 60 % de ses épreuves faites récemment. En faire plus monte jusqu’à 110 %.</li><li>Le rang global est la moyenne des axes, plus un bonus d’athlète complet, d’un demi-rang au plus. Un axe en E fait fondre ce bonus.</li><li>Un axe plus sûr compte davantage dans le rang global, et un axe sans perf réduit le bonus.</li><li>Sous 20 % de confiance, le rang porte un « ? ».</li></ul></details></div>
     ${evolutionHtml(b)}
     ${b.axes.map(x => `<div class="card"><div class="axe"><b>${esc(x.a.name)}</b>${x.a.apart ? '<span class="mut">hors rang global</span>' : ''}${lettre(x.c, x.conf, x.conf < REMPLI ? 'prov' : '')}</div>
-      <div class="mut">${x.c == null ? (x.list.some(y => y.record != null) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${EnMot(x.c)}, comparé à ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null)} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
-      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${record == null ? '' : barre(record)}<small>${esc(suite(t, best.value))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
+      <div class="mut">${x.c == null ? (x.list.some(y => y.record != null) ? 'Perfs trop anciennes pour compter' : 'Pas encore de perf') : `${EnMot(x.c)}, comparé à ${gens(x.list.every(y => y.t.tous) ? { tous: true } : null, x.list.some(y => pese(y.t)))} · ${x.done} épreuve${x.done > 1 ? 's' : ''} sur ${x.list.length}`}</div>${x.c == null ? '' : confTxt(x.conf)}
+      ${x.list.map(({ t, best, c, f, record }) => `<button type="button" class="target" data-test="${esc(t.id)}"><span>${esc(t.name)}</span><span>${best ? `${esc(montre(t, best.value))} ${lettre(c, f)}` : '<span class="mut">à faire</span>'}</span>${best ? `${record == null ? '' : barre(record)}<small>${esc(suite(t, best.value, best.kg))}${etage(record) !== etage(c) ? `, record de rang ${rangDe(record)}` : ''}${esc(ageTxt({ t, f }))}</small>` : ''}</button>`).join('') || '<p class="mut">Aucune épreuve dans cet axe.</p>'}
       <button type="button" class="ghost small gerer" data-axe="${esc(x.a.id)}">Gérer les épreuves</button></div>`).join('')}`;
 }
 
@@ -103,21 +106,22 @@ function perfForm(t) {
     ${['kg', 'lest'].includes(t.unit) ? '<p class="hint">Pas besoin d’un vrai max : avec une série de 2 à 12 répétitions proche de l’échec, l’appli l’estime.</p>' : ''}
     <p class="warn" role="status" data-msg></p></form>`;
 }
-function baremeHtml(t, c) {
-  const m = seuils(t), soft = flous(t), word = t.unit === 'chrono' ? 'ou moins' : 'ou plus';
+function baremeHtml(t, c, kg) {
+  const m = seuils(t, kg), soft = flous(t), word = t.unit === 'chrono' ? 'ou moins' : 'ou plus';
   return `<table class="bareme">${[6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${c != null && etage(c) === i ? 'ici' : ''}"><td><span class="rang r-${RANGS[i]}">${RANGS[i]}</span></td>
     <td>${i ? m[i - 1] == null ? '–' : `${soft.includes(i - 1) ? '~' : ''}${esc(montre(t, m[i - 1]))} ${word}` : m[0] == null ? '–' : 'en dessous'}</td><td>${m[0] == null ? '' : enMot(i)}</td></tr>`).join('')}</table>`;
 }
 function epreuveHtml({ t, best, c, f, record }) {
   const tip = indice(t), list = perfsDe(t), top = best && list.find(p => p.value === best.value && p.date === best.date);
   return `<details data-k="${esc(t.id)}" ${epOpen.has(t.id) ? 'open' : ''}><summary><b>${esc(t.name)}</b>${coefDe(t) !== 1 ? `<span class="mut"> ×${plain(coefDe(t))}</span>` : ''}<span class="droite">${best ? esc(montre(t, best.value)) + ' ' : ''}${lettre(c, f)}</span></summary><div class="info">
-    ${best ? `<div>${record == null ? `Pas de rang : trop peu de gens y arrivent pour départager les autres. Cette perf ne compte pas dans la moyenne. Il te faut ${esc(suite(t, best.value))}` : `${EnMot(record)}, comparé à ${gens(t)} : ${esc(suite(t, best.value))}`}.</div>${record == null ? '' : barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
+    ${best ? `<div>${record == null ? `Pas de rang : trop peu de gens y arrivent pour départager les autres. Cette perf ne compte pas dans la moyenne. Il te faut ${esc(suite(t, best.value, best.kg))}` : `${EnMot(record)}, comparé à ${gens(t, pese(t))} : ${esc(suite(t, best.value, best.kg))}`}.</div>${record == null ? '' : barre(record)}${record - c > 0.05 ? `<div class="mut">Ton record date et tu as fait moins bien depuis : ton niveau actuel est estimé à ${rangDe(c)}.</div>` : ''}${f < 0.5 ? `<div class="warn">Dernière perf ${esc(depuis(list[0].date))}${f ? ` : elle ne compte plus que pour ${Math.round(f * 100)} %` : ', trop vieille pour compter'}. À refaire quand tu peux.</div>` : ''}` : t.auto === 'tractions' ? '<div class="mut">Se remplit tout seul avec tes tests max de tractions.</div>' : ''}
     ${perfForm(t)}
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
-    ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
-    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}, ${AGES[trancheAge()][1].toLowerCase()}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record)}
+    ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}${p.kg && p.kg !== data.settings.bw ? ` · à ${plain(p.kg)} kg` : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
+    <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}, ${AGES[trancheAge()][1].toLowerCase()}${pese(t) ? ', ' + classeTxt(best?.kg) : ''}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record, best?.kg)}
     ${t.deduit === versus() ? '<div class="hint">Seuils femmes déduits de tes changements côté hommes.</div>' : ''}
     ${t.src || trancheAge() ? `<div class="hint">${esc(t.src || '')}${trancheAge() ? ' Seuils des moins de 40 ans, adaptés à cette tranche d’âge.' : ''}</div>` : ''}
+    ${pese(t) ? `<div class="hint">Seuils adaptés à ta catégorie de poids${SUR.includes(t.id) ? '' : ' <b>(expérimental)</b>'}.</div>` : ''}
     <button type="button" class="ghost" data-ep="${esc(t.id)}">Modifier l’épreuve</button></div></details>`;
 }
 function drawEpreuves(b = bilan()) {
@@ -131,7 +135,7 @@ function drawEpreuves(b = bilan()) {
 // Appelé à chaque rafraîchissement, y compris après une synchro : une case en cours de saisie n'est pas remplacée.
 function drawProfil() {
   const b = bilan(), at = document.activeElement;
-  drawBadge(b);
+  drawBadge(maCategorie ? enAbsolu(bilan) : b); // en haut, toujours l'absolu
   if (!$('tab-profil').hidden) $('profil').innerHTML = profilHtml(b);
   if (!$('tab-epreuves').hidden && !($('epreuves').contains(at) && ['INPUT', 'SELECT'].includes(at.tagName))) drawEpreuves(b);
 }
@@ -293,7 +297,7 @@ for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev =>
   else if (d.axe !== undefined) ouvrirAxe(d.axe);
   else if (d.compter) {
     const tip = indice(epreuveDef(d.compter)), id = newId();
-    if (tip) { data.lib.perfs[id] = { id, test: d.compter, date: tip.date, value: tip.value, updatedAt: now }; enregistrer(); }
+    if (tip) { data.lib.perfs[id] = { id, test: d.compter, date: tip.date, value: tip.value, kg: data.settings.bw, updatedAt: now }; enregistrer(); }
   } else if (d.rmperf) {
     if (b.textContent === '✕') { b.textContent = 'Sûr ?'; return; }
     data.lib.perfs[d.rmperf] = { ...data.lib.perfs[d.rmperf], deleted: true, updatedAt: now }; enregistrer();
@@ -318,13 +322,21 @@ $('epreuves').addEventListener('input', ev => {
 });
 // À qui on se compare : hommes ou femmes, et la tranche d'âge.
 for (const box of ['profil', 'epreuves']) $(box).addEventListener('change', ev => {
-  const k = ev.target.dataset.bareme;
-  if (!k) return;
-  data.lib.plan.bareme = { id: 'bareme', who: versus(), age: AGES[trancheAge()][0], [k]: ev.target.value, updatedAt: Date.now() };
+  const { bareme: k, poids: axe } = ev.target.dataset, old = custom('plan', 'bareme');
+  if (!k && !axe) return;
+  data.lib.plan.bareme = { ...old, id: 'bareme', who: versus(), age: AGES[trancheAge()][0], ...(k ? { [k]: ev.target.value } : { poids: { ...old?.poids, [axe]: ev.target.checked } }), updatedAt: Date.now() };
   persist(); render();
   if (box === 'epreuves') drawEpreuves();
-  $(box).querySelector(`[data-bareme="${k}"]`).focus();
+  $(box).querySelector(k ? `[data-bareme="${k}"]` : `[data-poids="${axe}"]`).focus();
   sync();
+});
+for (const box of ['profil', 'epreuves']) $(box).addEventListener('click', ev => {
+  const b = ev.target.closest('[data-categorie]');
+  if (!b) return;
+  maCategorie = !!b.dataset.categorie;
+  drawProfil();
+  if (box === 'epreuves') drawEpreuves();
+  $(box).querySelector(`[data-categorie="${b.dataset.categorie}"]`).focus();
 });
 $('epreuves').addEventListener('change', ev => {
   const { x, prendre } = ev.target.dataset, f = fiche;
@@ -348,7 +360,7 @@ $('epreuves').addEventListener('submit', ev => {
   const id = newId(), value = ['kg', 'lest'].includes(t.unit) ? maxEstime(t, w, r) : w;
   // Une perf d'athlète est le plus souvent une faute de frappe.
   if (cote(t, value) >= 6 && form.dataset.sur !== String(value)) { form.dataset.sur = value; return fail(`${montre(t, value)}, c’est un niveau d’athlète national. Vérifie, puis appuie encore sur « Ajouter » si c’est bien ça.`); }
-  data.lib.perfs[id] = { id, test: t.id, date: f.date, value, ...(r > 1 ? { w, r } : {}), updatedAt: Date.now() };
+  data.lib.perfs[id] = { id, test: t.id, date: f.date, value, kg: data.settings.bw, ...(r > 1 ? { w, r } : {}), updatedAt: Date.now() };
   delete saisies[t.id]; epOpen.add(t.id);
   document.activeElement?.blur(); // ferme le clavier, et laisse la liste se redessiner
   enregistrer();

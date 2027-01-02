@@ -110,12 +110,44 @@ function declin(t) {
   const w = WMA[versus()], d = t.unit === 'chrono' ? w[t.id] || (t.axis === 'vitesse' ? w.m200 : w.km10) : DECLIN[t.age] || DECLIN[{ cm: 'longueur', reps: 'reps', tenue: 'tenue' }[t.unit] || 'force'];
   return d[i];
 }
-// Les seuils sont écrits pour les moins de 40 ans, puis adaptés à la tranche choisie.
-function seuils(t) {
-  const m = t.marks[versus()] || t.marks.h || t.marks.f, k = declin(t);
-  if (k === 1) return m;
+/* ---------- catégories de poids ---------- */
+// L'absolu est toujours la vue de départ ; « ma catégorie » ne dure que le temps de la regarder.
+let maCategorie = false;
+const enAbsolu = f => { const was = maCategorie; maCategorie = false; try { return f(); } finally { maCategorie = was; } };
+const CLASSES = { h: [60, 70, 80, 90, 100, 110], f: [50, 60, 70, 80, 90] }; // limites hautes, comprises ; au-delà, la dernière
+const classe = (kg = data.settings.bw) => { const i = CLASSES[versus()].findIndex(x => kg <= x); return i < 0 ? CLASSES[versus()].length : i; };
+function classeTxt(kg) {
+  const l = CLASSES[versus()], i = classe(kg);
+  return i === 0 ? `${l[0]} kg et moins` : i === l.length ? `plus de ${l.at(-1)} kg` : `${l[i - 1]} à ${l[i]} kg`;
+}
+// Ce que devient un seuil dans chaque catégorie, de la plus légère à la plus lourde.
+const CORDE = { h: [1.13, 1.09, 1.02, 0.97, 0.91, 0.84, 0.76], f: [1.11, 1.09, 1, 0.88, 0.76, 0.64] }, FLEXIONS = { h: [1.26, 1.14, 1.04, 0.95, 0.88, 0.81, 0.74], f: [1.24, 1.1, 1, 0.9, 0.82, 0.72] };
+const DIPS = { h: [1.06, 1.03, 1.01, 0.98, 0.94, 0.88, 0.82], f: [1.08, 1.06, 1, 0.96, 0.88, 0.77] }, COUCHE = { h: [0.74, 0.82, 0.89, 0.97, 1.04, 1.1, 1.19], f: [0.79, 0.91, 0.99, 1.02, 1.07, 1.12] };
+// Course : le temps suit la racine cubique du poids (Vanderburgh, 5 km), autour de 75 kg (hommes) et 62 kg (femmes), sans durcir sous 65 et 50 kg.
+const COURSE = { h: [0.953, 0.953, 1, 1.043, 1.082, 1.119, 1.17], f: [0.931, 0.961, 1.016, 1.066, 1.111, 1.173] };
+const POIDS = {
+  // 63 000 athlètes en compétition depuis 2021 (OpenPowerlifting) : même rang dans la catégorie que dans l'ensemble. Militaire : comme le couché.
+  squat: { h: [0.74, 0.82, 0.9, 0.98, 1.05, 1.11, 1.19], f: [0.78, 0.89, 0.97, 1.04, 1.08, 1.16] }, couche: COUCHE, militaire: COUCHE,
+  terre: { h: [0.79, 0.87, 0.92, 0.99, 1.04, 1.08, 1.1], f: [0.82, 0.92, 0.99, 1.04, 1.06, 1.08] },
+  lestee: { h: [0.78, 0.89, 0.97, 1.03, 1.08, 1.11, 1.11], f: [0.81, 0.92, 1, 1.01, 1.01, 1] }, // tables par poids de Strength Level
+  // Expérimental. Tables par poids de Strength Level ; muscle-up et un bras comme les tractions, pistol comme les squats, gainage comme les dips.
+  tractions: CORDE, muscleup: CORDE, unbras: CORDE, squats: FLEXIONS, pistol: FLEXIONS, dips: DIPS, gainage: DIPS,
+  pompes: { h: [1.14, 1.09, 1.03, 0.98, 0.93, 0.88, 0.82], f: [1.12, 1.07, 1, 0.94, 0.86, 0.77] },
+  km1: COURSE, km5: COURSE, km10: COURSE, semi: COURSE, marathon: COURSE,
+};
+const SUR = ['squat', 'couche', 'militaire', 'terre', 'lestee'];
+// Les axes où le poids peut jouer. Seule la force est active au départ ; vitesse et explosivité n'ont pas de table, donc ne changent jamais.
+const axesPoids = () => axeIds().filter(a => epreuveIds().some(id => POIDS[id] && epreuveDef(id).axis === a));
+const poidsActif = axe => custom('plan', 'bareme')?.poids?.[axe] ?? axe === 'force';
+const experimental = axe => epreuveIds().some(id => POIDS[id] && !SUR.includes(id) && epreuveDef(id).axis === axe);
+const pese = t => maCategorie && !!POIDS[t.id] && poidsActif(t.axis);
+const facteur = (t, kg) => pese(t) ? POIDS[t.id][versus()][classe(kg)] : 1;
+// Les seuils sont écrits pour les moins de 40 ans et tous les poids, puis adaptés à la tranche d'âge et, si on le demande, à la catégorie.
+function seuils(t, kg) {
+  const m = t.marks[versus()] || t.marks.h || t.marks.f, k = declin(t), p = facteur(t, kg);
+  if (k === 1 && p === 1) return m;
   const corps = versus() === 'f' ? 65 : 80; // traction lestée : c'est le poids total qui baisse
-  const low = t.unit === 'chrono', out = m.map(v => v == null ? null : low ? (v / k < 60 ? Math.round(v / k * 10) / 10 : Math.round(v / k)) : t.unit === 'lest' ? Math.round((v + corps) * k - corps) : t.unit === 'kg' ? Math.round(v * k * 2) / 2 : Math.round(v * k));
+  const low = t.unit === 'chrono', lest = v => Math.round(v > 0 ? v * p : v), out = m.map(v => v == null ? null : low ? (v * p / k < 60 ? Math.round(v * p / k * 10) / 10 : Math.round(v * p / k)) : t.unit === 'lest' ? lest((v + corps) * k - corps) : t.unit === 'kg' ? Math.round(v * k * p * 2) / 2 : Math.round(v * k * p));
   // Les petits nombres arrondis ne doivent pas se rejoindre.
   const pas = { reps: 1, lest: 1, tenue: 1, cm: 1, kg: 0.5 }[t.unit] || 0.1;
   if (t.unit === 'reps') out[premier(out)] = Math.max(1, out[premier(out)]);
@@ -123,15 +155,16 @@ function seuils(t) {
   return out;
 }
 // Les seuils affichés avec « ~ » : déduits par l'appli, ou estimés faute de données.
-const flous = t => trancheAge() ? TOUS : t.guess?.[versus()] || (reglages(t.id)?.marks?.[versus()] ? [] : t.approx || []);
+const flous = t => trancheAge() || pese(t) ? TOUS : t.guess?.[versus()] || (reglages(t.id)?.marks?.[versus()] ? [] : t.approx || []);
 function gauss(z) {
   const t = 1 / (1 + 0.2316419 * Math.abs(z));
   const p = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
   return z > 0 ? 1 - p : p;
 }
 // La cote : 0 à 1 pour E, 1 à 2 pour D… 6 à 7 pour Z. null : sous le premier seuil d'une épreuve qui ne départage pas les rangs du bas. Les moyennes se font sur elle, pas sur les pourcentages.
-function cote(t, v) {
-  const m = seuils(t), s = sens(t), k = premier(m);
+// kg : le poids de corps le jour de la perf, pour la catégorie.
+function cote(t, v, kg) {
+  const m = seuils(t, kg), s = sens(t), k = premier(m);
   if (k && s * (v - m[k]) < 0) return null;
   if (s * (v - m[0]) < 0) return Math.min(0.99, gauss(ECARTS[0] + (v - m[0]) / (m[1] - m[0]) * (ECARTS[1] - ECARTS[0])) * 5);
   let i = k;
@@ -210,7 +243,7 @@ const frais = (date, vie = 12) => reste(days(date, jour || today()) / (365 / 12)
 const finVie = vie => { const m = vie * 3.53; return m < 24 ? Math.round(m) + ' mois' : plain(Math.round(m / 6) / 2) + ' ans'; };
 // Le niveau actuel : la perf la plus récente, plus ce que de meilleures perfs plus vieilles ajoutent, selon leur fraîcheur.
 function niveau(t) {
-  const vie = vieDe(t), all = perfsDe(t).map(p => ({ c: cote(t, p.value), f: frais(p.date, vie) })).sort((a, b) => b.f - a.f || b.c - a.c);
+  const vie = vieDe(t), all = perfsDe(t).map(p => ({ c: cote(t, p.value, p.kg), f: frais(p.date, vie) })).sort((a, b) => b.f - a.f || b.c - a.c);
   // Un essai qui ne donne pas de rang (zéro muscle-up) compte pour la confiance, pas pour la moyenne.
   const situees = all.filter(p => p.c != null), list = situees.some(p => p.f) ? situees : all;
   if (!list.length || list[0].c == null) return { c: null, f: list[0]?.f || 0 };
@@ -242,7 +275,7 @@ function confiance(list) {
 function bilan() {
   const tests = epreuveIds().map(epreuveDef).filter(t => !t.off);
   const axes = axeIds().map(axeDef).filter(a => !a.off).map(a => {
-    const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, record: best ? cote(t, best.value) : null, ...niveau(t) }; });
+    const list = tests.filter(t => t.axis === a.id).map(t => { const best = meilleure(t); return { t, best, record: best ? cote(t, best.value, best.kg) : null, ...niveau(t) }; });
     const done = list.filter(x => x.f > 0 && x.c != null);
     return { a, list, done: done.length, c: moyenne(done, x => x.f * poids(x.c) * coefDe(x.t)), conf: done.length ? confiance(list) : 0 };
   });

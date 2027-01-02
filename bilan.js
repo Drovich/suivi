@@ -85,7 +85,7 @@ $('records').onclick = ev => {
   const b = ev.target.closest('button'), found = b && aConfirmer().find(x => x.t.id === b.dataset.t);
   if (!found) return;
   const id = newId(), { t, p } = found;
-  data.lib.perfs[id] = { id, test: t.id, date: p.date, value: p.value, refus: b.dataset.max === 'non' || undefined, updatedAt: Date.now() };
+  data.lib.perfs[id] = { id, test: t.id, date: p.date, value: p.value, kg: data.settings.bw, refus: b.dataset.max === 'non' || undefined, updatedAt: Date.now() };
   persist(); render(); sync();
 };
 $('recap').onclick = ev => {
