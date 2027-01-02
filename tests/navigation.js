@@ -42,6 +42,8 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  await q.click('[data-evoaxe=force]');assert(await q.locator('.evolution .evo').count()>5);await q.selectOption('[data-evo=depuis]','0');assert((await q.textContent('#profil')).includes('En gris'));await q.selectOption('[data-evo=depuis]','30');
  for(const t of ['add','week','log','lib','prog','set','profil','epreuves']){await onglet(q,t);assert.equal(await q.evaluate(()=>[...document.querySelectorAll('header *,main *')].filter(e=>!e.closest('svg')&&e.getBoundingClientRect().width&&e.getBoundingClientRect().right>361).map(e=>e.id||e.className||e.tagName).join(' ')),'',t+' déborde');}
  await q.evaluate(()=>mesure());await onglet(q,'set');assert((await q.textContent('#ecran')).includes('Rien ne dépasse'));
+ // le bandeau du haut reste en place quand on défile
+ for(const t of ['add','week','lib','profil']){await onglet(q,t);await q.evaluate(()=>scrollTo(0,300));await q.waitForTimeout(80);assert.deepEqual(await q.evaluate(()=>[scrollY>100,document.querySelector('header').getBoundingClientRect().top,!!document.elementFromPoint(60,30).closest('header')]),[true,0,true],t);}
  // même si quelque chose dépasse, la barre du bas reste entière à l'écran
  await onglet(q,'week');await q.evaluate(()=>{const d=document.createElement('div');d.id='large';document.getElementById('week').prepend(d);d.style.width='520px';d.style.height='9px';});await q.waitForTimeout(200);
  assert.deepEqual(await q.evaluate(()=>{const b=document.querySelector('#nav-suivi').getBoundingClientRect();return [innerWidth,innerHeight,Math.round(b.right),Math.round(b.bottom)];}),[360,780,360,780]);await onglet(q,'set');assert((await q.textContent('#ecran')).includes('large (week'));

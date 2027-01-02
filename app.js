@@ -837,7 +837,6 @@ function show(tab) {
   if (mode === 'gerer') gere = tab;
   for (const id of ['suivi', 'profil']) { $('vers-' + id).classList.toggle('on', id === mode); $('vers-' + id).setAttribute('aria-pressed', id === mode); }
   $('gear').classList.toggle('on', mode === 'gerer');
-  document.querySelector('header').classList.toggle('profil', mode !== 'suivi');
   for (const id of ['suivi', 'profil', 'gerer']) $('nav-' + id).hidden = id !== mode;
   $('titre').textContent = { suivi: 'Suivi', profil: 'Mon profil', gerer: 'Exercices et programme' }[mode];
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
