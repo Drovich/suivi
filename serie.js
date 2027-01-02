@@ -18,8 +18,20 @@ function current() {
 const hasMain = () => type === 'bloc' || type === 'pompes' || (type === 'tractions' && $('kind').value !== 'test') || (type !== 'tractions' && typeDef(type).fields.includes('reps'));
 const held = s => s.h ?? s.r * (s.p ?? SEC_REP);
 const startOf = s => s.b ?? s.t - held(s) * 1000;
-// Repos entre deux séries : corrigé à la main (w), sinon mesuré si le début est connu, sinon estimé.
-const restsOf = list => (list || []).slice(1).map((s, i) => s.w != null ? s.w * 1000 : startOf(s) - list[i].t).filter(g => g < REPOS_MAX).map(g => Math.max(0, g));
+// Repos avant chaque série : depuis la fin de la série précédente de la séance, quel que soit l'exercice. Enchaîner
+// deux exercices n'est donc pas du repos. Corrigé à la main (w), sinon mesuré si le début est connu, sinon estimé.
+// Rend des millisecondes, rangées par série ; rien pour la toute première ni après un trou de plus d'une heure.
+function reposDe(lists) {
+  const all = lists.flatMap(x => x.list || []).filter(s => s.t).sort((a, b) => a.t - b.t), out = new Map();
+  let end = null;
+  for (const s of all) {
+    const g = end == null ? null : startOf(s) - end;
+    if (s.w != null) out.set(s, s.w * 1000); else if (g != null && g < REPOS_MAX) out.set(s, Math.max(0, g));
+    end = Math.max(end ?? 0, s.t);
+  }
+  for (const { list } of lists) for (const s of list || []) if (!s.t && s.w != null) out.set(s, s.w * 1000);
+  return out;
+}
 function tally(series) {
   const same = series.every(s => s.r === series[0].r);
   return { series, sets: series.length, reps: same ? series[0].r : null, count: series.reduce((n, s) => n + s.r, 0) };
@@ -60,6 +72,7 @@ function drawRuns() {
   const boxes = [...document.querySelectorAll('.run')].map(box => [box, box.dataset.k === 'main' && !main ? null : target(box.dataset.k)]).filter(([, x]) => x);
   // Un seul gros chrono : la série en cours, sinon le repos depuis la dernière série faite. Ailleurs, une petite ligne.
   const busy = boxes.some(([, x]) => stored(DEBUT)[x.key]), latest = Math.max(0, ...boxes.map(([, x]) => x.list.at(-1)?.t || 0));
+  const repos = reposDe(boxes.map(([, x]) => x));
   for (const [box, x] of boxes) {
     const start = stored(DEBUT)[x.key], last = x.list.at(-1), now = Date.now(), live_ = box.querySelector('[data-live]');
     let text = '', cls = '';
@@ -70,6 +83,7 @@ function drawRuns() {
     } else if (last && now - last.t < REPOS_MAX) {
       const aside = busy || last.t !== latest, reached = x.q && now - last.t >= x.q * 1000;
       text = `${aside ? 'récup' : 'Repos'} ${clock(now - last.t)}` + (x.q ? ` / ${clock(x.q * 1000)}` : '');
+      if (aside && type === 'etirements') text = ''; // aux étirements, on enchaîne : pas de récup par exercice à surveiller
       cls = aside ? 'aside' + (reached ? ' reached' : '') : x.q ? reached ? 'reached' : 'wait' : '';
     }
     live_.textContent = text;
@@ -78,9 +92,10 @@ function drawRuns() {
     live_.className = 'live ' + cls;
     box.querySelector('[data-run=go]').textContent = start ? 'Annuler le départ' : '▶ Je commence';
     box.querySelector('[data-run=undo]').hidden = !x.list.length;
-    const rests = restsOf(x.list);
+    // Le même exercice peut revenir après d'autres : la récup de l'exercice est alors plus longue que le repos.
+    const pause = last && repos.get(last), prev = x.list.at(-2), recup = prev && startOf(last) - prev.t;
     box.querySelector('[data-sets]').textContent = x.list.length
-      ? `${box.dataset.k === 'main' && bloc ? 'Blocs' : 'Séries'} : ${x.list.length}${x.sets ? ' / ' + x.sets : ''}${x.unit ? ' · ' + x.list.map(s => s.r + (x.unit === 's' ? ' s' : '')).join(' · ') : ''}${rests.length ? ' · dernier repos ' + clock(rests.at(-1)) : ''}` : '';
+      ? `${box.dataset.k === 'main' && bloc ? 'Blocs' : 'Séries'} : ${x.list.length}${x.sets ? ' / ' + x.sets : ''}${x.unit ? ' · ' + x.list.map(s => s.r + (x.unit === 's' ? ' s' : '')).join(' · ') : ''}${pause != null ? ' · dernier repos ' + clock(pause) : ''}${pause != null && type !== 'etirements' && recup < REPOS_MAX && recup - pause > 20000 ? ' (récup de l’exercice ' + clock(recup) + ')' : ''}` : '';
   }
 }
 // Écrit la séance du jour avec ce qui est rempli ; les douleurs restent pour « Enregistrer ».
@@ -149,13 +164,7 @@ function listsOf(e) {
 function sessionTimes(e) {
   const lists = listsOf(e), all = lists.flatMap(x => x.list).sort((a, b) => a.t - b.t), timed = all.some(s => s.t);
   const tut = all.reduce((n, s) => n + held(s), 0) * 1000;
-  let rest = all.slice(1).map((s, i) => startOf(s) - all[i].t).filter(g => g < REPOS_MAX).reduce((n, g) => n + Math.max(0, g), 0);
-  for (const { list } of lists) list.forEach((s, i) => {
-    if (s.w == null) return;
-    const g = i ? startOf(s) - list[i - 1].t : 0;
-    rest += s.w * 1000 - (g < REPOS_MAX ? Math.max(0, g) : 0);
-  });
-  rest = Math.max(0, rest);
+  let rest = [...reposDe(lists).values()].reduce((n, g) => n + g, 0);
   const chrono = !!(e.start && e.end);
   let total = chrono ? e.end - e.start : tut + rest;
   // Sans heures de séries, la durée notée donne le repos par différence.
@@ -166,6 +175,7 @@ const tenth = v => Math.round(v * 10) / 10;
 function detailHtml(e, where) {
   const lists = e && !e.deleted ? listsOf(e) : [];
   if (!lists.length) return '';
+  const repos = reposDe(lists), premiere = lists.flatMap(x => x.list).filter(s => s.t).sort((a, b) => a.t - b.t)[0];
   const t = sessionTimes(e), k = `${where}:${e.id}`, about = t.timed ? '' : '~', bloc = e.type === 'bloc';
   const input = (x, i, f, v, label) => `<input type="number" min="0" step="any" inputmode="decimal" aria-label="${label}" data-set="${esc(e.id)}" data-l="${x.key}" data-i="${i}" data-f="${f}" value="${v ?? ''}">`;
   const parts = [(t.timed || e.duration || t.chrono) && `${t.chrono ? 'chrono' : 'durée'} ${clock(t.total)}`,
@@ -177,11 +187,11 @@ function detailHtml(e, where) {
     <summary>Détail · ${parts.join(' · ')}</summary>
     ${lists.map(x => `<p><b>${esc(x.label)}</b></p><table class="sets"><tr>${[...head(x), 'Repos avant (s)', ''].map(h => `<th>${h}</th>`).join('')}</tr>
     ${x.list.map((s, i) => {
-      const g = i ? startOf(s) - x.list[i - 1].t : null, rest = s.w ?? (g != null && g < REPOS_MAX ? Math.round(Math.max(0, g) / 1000) : null);
-      return `<tr><td>${i + 1}${s.b ? ' ⏱' : ''}</td>${cells(x, s, i).map(c => `<td>${c}</td>`).join('')}<td>${i ? input(x, i, 'w', rest, 'Repos avant') : '—'}</td>
+      const g = repos.get(s), rest = g == null ? null : Math.round(g / 1000), suite = s.t ? s !== premiere : i > 0;
+      return `<tr><td>${i + 1}${s.b ? ' ⏱' : ''}</td>${cells(x, s, i).map(c => `<td>${c}</td>`).join('')}<td>${suite ? input(x, i, 'w', rest, 'Repos avant') : '—'}</td>
         <td>${x.list.length > 1 ? `<button type="button" class="ghost" data-rmset="${esc(e.id)}" data-l="${x.key}" data-i="${i}" aria-label="Retirer">✕</button>` : ''}</td></tr>`;
     }).join('')}</table>`).join('')}
-    <p class="hint">⏱ : mesuré avec « Je commence »${t.timed ? '' : ', sinon estimé d’après les totaux'}. Une correction est enregistrée aussitôt.</p></details>`;
+    <p class="hint">⏱ : mesuré avec « Je commence »${t.timed ? '' : ', sinon estimé d’après les totaux'}. Le repos part de la fin de la série d’avant, même si c’était un autre exercice. Une correction est enregistrée aussitôt.</p></details>`;
 }
 // Le détail de la séance affichée dans l'onglet Séance.
 let shownDetail = '';

@@ -49,8 +49,8 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // enchaînement sans repos sur un autre exercice, puis retour
  await q.selectOption('#addex','Fente basse');await q.fill('#exlist input[data-i="1"][data-f=reps]','30');await wait(5);await tap(1,'done');await wait(10);
  // circuit : un seul gros chrono, sur le dernier exercice fait
- assert((await live(1)).startsWith('Repos'));assert((await live(0)).startsWith('récup'));assert((await cls(0)).includes('aside'));
- await tap(0,'go');await wait(1);assert((await live(1)).startsWith('récup'));await tap(0,'go');
+ assert((await live(1)).startsWith('Repos'));assert.equal(await live(0),'');
+ await tap(0,'go');await wait(1);assert.equal(await live(1),'');await tap(0,'go');
  await tap(0,'done');
  e=(await all()).find(x=>x.type==='etirements');assert.equal(e.ex[0].log.length,2);assert.equal(e.ex[0].log[0].r,50);assert.equal(e.ex[1].log[0].h,60);assert.equal(e.duration,3);
  await q.reload();await wait(1);await q.click('[data-type=etirements]');

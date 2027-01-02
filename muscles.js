@@ -26,18 +26,25 @@ const MUSCLES_EX = {
   // séances sans liste d'exercices
   'Tractions': P('dorsaux biceps', 'hautdos doigts'), 'Bloc': P('doigts', 'dorsaux biceps abdos'), 'Bras de fer': P('pronat flechP doigts biceps', 'dorsaux deviat pecs epaules'),
 };
+// Les étirements actifs font aussi travailler des muscles : comptés dans « Sous tension ».
+const TRAVAIL_EX = {
+  'Fente latérale': P('quadri fessiers', 'adduct'), 'Montée de pied sans les mains': P('flechH'), 'Anges au mur': P('', 'hautdos epaules'), 'Dead hang': P('doigts'),
+};
+const travailOf = (cat, name) => cat !== 'etirements' ? {} : saved('exercises', cat, name)?.travail ?? TRAVAIL_EX[name] ?? {};
+// Une jambe après l'autre dans la même série : chaque côté ne reçoit que la moitié du temps.
+const ALTERNE = ['Fente latérale'];
 const musclesOf = (cat, name) => saved('exercises', cat, name)?.muscles ?? MUSCLES_EX[name] ?? {};
 function musclesText(cat, name) {
-  const m = musclesOf(cat, name), list = Object.keys(MUSCLES).filter(k => m[k]).map(k => MUSCLES[k] + (m[k] < 1 ? ' (½)' : ''));
-  return list.length ? `<p><b>Muscles ${cat === 'etirements' ? 'étirés' : 'travaillés'}</b><br>${list.join(', ')}</p>` : '';
+  const ligne = (titre, m) => { const list = Object.keys(MUSCLES).filter(k => m[k]).map(k => MUSCLES[k] + (m[k] < 1 ? ' (½)' : '')); return list.length ? `<p><b>${titre}</b><br>${list.join(', ')}</p>` : ''; };
+  return ligne(cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés', musclesOf(cat, name)) + ligne('Muscles qui travaillent aussi', travailOf(cat, name));
 }
-const muscleChips = chosen => MUSCLE_GROUPS.map(([g, list]) => `<p class="mut">${g}</p><div class="chips">${list.map(([k, l]) =>
-  `<button type="button" data-muscle="${k}" class="${chosen[k] === 1 ? 'on' : chosen[k] ? 'half' : ''}">${l}${chosen[k] === 0.5 ? ' ½' : ''}</button>`).join('')}</div>`).join('');
+const muscleChips = (chosen, set = 'muscles') => MUSCLE_GROUPS.map(([g, list]) => `<p class="mut">${g}</p><div class="chips">${list.map(([k, l]) =>
+  `<button type="button" data-muscle="${k}" data-jeu="${set}" class="${chosen[k] === 1 ? 'on' : chosen[k] ? 'half' : ''}">${l}${chosen[k] === 0.5 ? ' ½' : ''}</button>`).join('')}</div>`).join('');
 // Un appui : principal ; un second : secondaire ; un troisième : rien.
 $('lib').addEventListener('click', ev => {
   const b = ev.target.closest('button[data-muscle]');
   if (!b || !draft) return;
-  const k = b.dataset.muscle, m = draft.muscles, next = m[k] === 1 ? 0.5 : m[k] ? 0 : 1;
+  const k = b.dataset.muscle, m = draft[b.dataset.jeu], next = m[k] === 1 ? 0.5 : m[k] ? 0 : 1;
   next ? m[k] = next : delete m[k];
   b.className = next === 1 ? 'on' : next ? 'half' : '';
   b.textContent = MUSCLES[k] + (next === 0.5 ? ' ½' : '');
@@ -98,8 +105,12 @@ function muscleWeeks() {
     for (const x of listsOf(e)) {
       const muscles = x.key !== 'main' ? musclesOf(e.type, x.label)
         : e.type === 'pompes' ? musclesOf('renfo', 'Pompes') : e.type === 'tractions' ? MUSCLES_EX.Tractions : e.type === 'bloc' ? MUSCLES_EX.Bloc : {};
-      const sec = x.list.reduce((n, s) => n + held(s), 0) / x.sides;
+      const sec = x.list.reduce((n, s) => n + held(s), 0) / (ALTERNE.includes(x.label) ? 2 : x.sides);
       const pct = e.type === 'etirements' ? null : x.key !== 'main' ? exPercent(e.type, x.label, e.ex[x.key].load, e.date) : e.type === 'tractions' ? pullPercent(e.grip, e.load, e.date) : null;
+      if (sec && x.key !== 'main') for (const [m, part] of Object.entries(travailOf(e.type, x.label))) if (MUSCLES[m]) {
+        out.force[m] ||= {};
+        out.force[m][week] = (out.force[m][week] || 0) + sec * part;
+      }
       for (const [m, part] of Object.entries(muscles)) {
         if (!sec || !MUSCLES[m]) continue;
         into[m] ||= {};
@@ -143,7 +154,7 @@ function renderMuscles() {
   };
   $('musclebox').innerHTML = '<h2>Par muscle, cette semaine</h2>'
     + block('stretch', 'Étirements', 'Temps par muscle et par côté. Zone visée : 5 à 15 min.')
-    + block('force', 'Sous tension', 'Toutes tes séances. À la table et au bloc, le temps d’effort est estimé avec la durée et l’intensité. Un muscle secondaire compte à moitié.');
+    + block('force', 'Sous tension', 'Toutes tes séances, et les étirements actifs comme les fentes. À la table et au bloc, le temps d’effort est estimé avec la durée et l’intensité. Un muscle secondaire compte à moitié.');
 }
 $('musclebox').addEventListener('toggle', ev => { const k = ev.target.dataset.k; if (k) ev.target.open ? open.add(k) : open.delete(k); }, true);
 $('musclebox').addEventListener('change', ev => {

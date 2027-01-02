@@ -264,7 +264,7 @@ function draftForm() {
       <label>Secondes par répétition <input type="number" min="0" step="any" inputmode="decimal" data-d="tempo" value="${esc(d.tempo)}"></label>
       <label>Repos entre séries, en secondes (facultatif) <input type="number" min="0" inputmode="numeric" data-d="rest" value="${esc(d.rest)}"></label>
       ${d.cols.load ? `<label>Max mesuré, en kg${CORPS[d.name] ? ' ajoutés à ton poids' : ''} (facultatif) <input type="number" step="any" inputmode="decimal" data-d="max" value="${esc(d.max)}"></label><p class="hint">Le plus lourd que tu fais une fois proprement. Tes séances afficheront alors le % de ce max.</p>` : ''}
-      <p><b>${d.cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés'}</b><br><span class="hint">Un appui : principal. Deux : secondaire (compte à moitié).</span></p>${muscleChips(d.muscles)}
+      <p><b>${d.cat === 'etirements' ? 'Muscles étirés' : 'Muscles travaillés'}</b><br><span class="hint">Un appui : principal. Deux : secondaire (compte à moitié).</span></p>${muscleChips(d.muscles)}${d.cat === 'etirements' ? `<details class="travail" ${Object.keys(d.travail).length ? 'open' : ''}><summary><b>Muscles qui travaillent aussi</b></summary><p class="hint">Pour un étirement actif, comme les fentes. Compté dans « Sous tension ».</p>${muscleChips(d.travail, 'travail')}</details>` : ''}
       <label>Le geste <textarea data-d="desc" rows="5">${esc(d.desc)}</textarea></label>
       <label>Conseils <textarea data-d="tips" rows="4">${esc(d.tips)}</textarea></label>
       <label>Lien vidéo ou schéma (facultatif) <input type="url" data-d="video" value="${esc(d.video)}" placeholder="https://…"></label>`
@@ -280,7 +280,7 @@ function draftForm() {
     ${d.key != null && !builtin ? '<button type="button" class="ghost wide" data-act="delete">Supprimer</button>' : ''}`;
 }
 const exoDraft = (cat, key) => ({ video: '', desc: '', tips: '', ...(key ? exInfo(cat, key) : {}), t: 'exo', cat, key, name: key || '',
-  cols: { ...exCols(cat, key || '') }, tempo: tempoOf(cat, key || ''), rest: restOf(cat, key || ''), muscles: { ...musclesOf(cat, key || '') }, max: key ? maxList(cat, key).pop()?.value : undefined });
+  cols: { ...exCols(cat, key || '') }, tempo: tempoOf(cat, key || ''), rest: restOf(cat, key || ''), muscles: { ...musclesOf(cat, key || '') }, travail: { ...travailOf(cat, key || '') }, max: key ? maxList(cat, key).pop()?.value : undefined });
 function closeDraft(added) {
   const back = draft.back && draft.cat === type, { part } = draft;
   draft = null;
@@ -298,7 +298,7 @@ function saveDraft() {
   if (d.key != null && d.key !== name) data.lib[part][libKey(d.cat, d.key)] = { cat: d.cat, name: d.key, deleted: true, updatedAt: now };
   data.lib[part][libKey(d.cat, name)] = d.t === 'tpl'
     ? { cat: d.cat, name, ex: d.ex.map(l => ({ name: l.name, sets: l.sets, reps: l.reps, load: l.load })), updatedAt: now }
-    : { cat: d.cat, name, cols: { ...d.cols }, muscles: d.muscles, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
+    : { cat: d.cat, name, cols: { ...d.cols }, muscles: d.muscles, travail: d.cat === 'etirements' ? d.travail : undefined, tempo: d.tempo === '' || d.tempo == null ? undefined : Number(d.tempo), rest: d.rest === '' || d.rest == null ? undefined : Number(d.rest), desc: d.desc.trim(), tips: d.tips.trim(), video: d.video.trim(), updatedAt: now };
   if (d.t === 'exo') saveMax(d.cat, name, d.key, d.max);
   persist(); closeDraft(d.t === 'exo' ? name : null); render(); sync();
 }
@@ -712,7 +712,7 @@ function describe(e) {
   else if (e.type !== 'tractions' && e.sets && e.reps) p.push(`${e.sets}×${e.reps}`);
   else if (e.type === 'bloc' && e.series) p.push(e.series.length + ' blocs');
   else if (e.type !== 'tractions' && e.series) p.push(e.count + ' reps');
-  const gaps = restsOf(e.series).concat(...(e.ex || []).map(m => restsOf(m.log))).sort((a, b) => a - b);
+  const gaps = [...reposDe([{ list: e.series }, ...(e.ex || []).map(m => ({ list: m.log }))]).values()].sort((a, b) => a - b);
   if (gaps.length) p.push('repos ~' + clock(gaps[Math.floor((gaps.length - 1) / 2)]));
   if (e.duration != null) p.push(e.duration + ' min');
   const ex = (e.ex || []).filter(m => !e.open || m.log);
