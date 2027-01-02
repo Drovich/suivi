@@ -216,6 +216,7 @@ header{position:sticky;top:0;padding-top:calc(10px + env(safe-area-inset-top));z
 .sceau .vague{fill:none;stroke:var(--r);stroke-width:1.6;stroke-dasharray:3.5 2.5;font-size:64px}.sceau .ask{fill:var(--fg);stroke:var(--card);stroke-width:7;paint-order:stroke;stroke-linejoin:round;font-size:36px}
 .sceau.plein rect:not(.anneau){fill:var(--r)}.sceau.plein text{fill:var(--card)}
 .conf{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.conf progress{flex:1;min-width:40px;height:6px}.conf span{white-space:nowrap}
+.toile .point.z{fill:var(--r)}
 .toile .point.flou{fill:var(--card);stroke:var(--acc)}
 .regle{margin-top:8px;font-size:13px}.regle ul{margin:6px 0 0;padding-left:18px;color:var(--mut)}.regle li{margin:4px 0}
 .mise{--m:#8a6d00;border-left:4px solid var(--m);padding:6px 10px;margin:8px 0;font-size:14px}.mise b{color:var(--m)}

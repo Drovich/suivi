@@ -39,20 +39,28 @@ function toile(axes, avant) {
   if (n < 3) return '';
   const X = 170, Y = 134, R = 92;
   const dir = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [Math.cos(a), Math.sin(a)]; };
-  const at = (i, c) => { const [x, y] = dir(i); return [X + x * R * c / 7, Y + y * R * c / 7].map(v => v.toFixed(1)).join(); };
-  const ring = c => `<polygon class="grille${c === 7 ? ' bord' : ''}" points="${axes.map((_, i) => at(i, c)).join(' ')}"/>`;
+  // La toile s'arrête au bout de S (cote 6). Un Z la crève : sa pointe passe derrière la lettre et le nom de l'axe, et ressort au-delà.
+  const vers = (i, r) => { const [x, y] = dir(i); return [X + x * r, Y + y * r]; }, ecrire = p => p.map(v => v.toFixed(1)).join();
+  // Sur les côtés, les noms sont plus larges : la pointe va plus loin.
+  const pointe = (i, c) => vers(i, c < 6 ? R * c / 6 : R + 50 + 30 * Math.abs(dir(i)[0]) + (c - 6) * 12), at = (i, c) => ecrire(pointe(i, c));
+  const bord = (i, c) => ecrire(vers(i, R * c / 6));
+  const ring = c => `<polygon class="grille${c === 6 ? ' bord' : ''}" points="${axes.map((_, i) => bord(i, c)).join(' ')}"/>`;
+  const avants = avant ? axes.map(x => avant.axes.find(y => y.a.id === x.a.id)?.c ?? 0) : [];
+  // Le dessin s'agrandit seulement quand une pointe sort du cadre habituel.
+  const H = n % 2 ? 250 : 268, dehors = [axes.map(x => x.c ?? 0), avants].flatMap(l => l.map((c, i) => pointe(i, c)));
+  const marge = Math.ceil(Math.max(0, ...dehors.map(([x]) => Math.max(8 - x, x + 8 - 340)))), haut = Math.ceil(Math.max(0, ...dehors.map(([, y]) => 8 - y))), bas = Math.ceil(Math.max(0, ...dehors.map(([, y]) => y + 8 - H)));
   const label = (x, i) => {
     const [dx, dy] = dir(i), anchor = Math.abs(dx) < 0.3 ? 'middle' : dx > 0 ? 'start' : 'end';
     const lx = (X + dx * (R + 9)).toFixed(1), ly = Y + dy * (R + 9) + (dy < -0.5 ? -17 : dy > 0.5 ? 10 : -4), name = x.a.short || x.a.name;
     return `<text x="${lx}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${esc(name.length > 14 ? name.slice(0, 13) + '…' : name)}</text>
       <text class="lettre ${x.c == null ? 'r-vide' : 'r-' + rangDe(x.c)}" x="${lx}" y="${(ly + 17).toFixed(1)}" text-anchor="${anchor}">${ecrit(x.c, x.conf)}</text>`;
   };
-  return `<svg class="toile" viewBox="0 0 340 ${n % 2 ? 250 : 268}" role="img" aria-label="Toile. ${esc(axes.map(x => `${x.a.name} : ${x.c == null ? 'pas de perf' : rangDe(x.c)}`).join(', '))}">
-    ${[1, 2, 3, 4, 5, 6, 7].map(ring).join('')}${axes.map((_, i) => `<path class="grille${axes[i].c == null ? ' absent' : ''}" d="M${X},${Y}L${at(i, 7)}"/>`).join('')}
-    ${avant ? `<polygon class="avant" points="${axes.map((x, i) => at(i, avant.axes.find(y => y.a.id === x.a.id)?.c ?? 0)).join(' ')}"/>` : ''}
+  return `<svg class="toile" viewBox="${-marge} ${-haut} ${340 + 2 * marge} ${H + haut + bas}" role="img" aria-label="Toile. ${esc(axes.map(x => `${x.a.name} : ${x.c == null ? 'pas de perf' : rangDe(x.c)}`).join(', '))}">
+    ${[1, 2, 3, 4, 5, 6].map(ring).join('')}${axes.map((_, i) => `<path class="grille${axes[i].c == null ? ' absent' : ''}" d="M${X},${Y}L${bord(i, 6)}"/>`).join('')}
+    ${avant ? `<polygon class="avant" points="${avants.map((c, i) => at(i, c)).join(' ')}"/>` : ''}
     <polygon class="zone" points="${axes.map((x, i) => at(i, x.c ?? 0)).join(' ')}"/>
-    ${axes.map((x, i) => x.c == null ? '' : `<circle class="point${x.conf < 0.5 ? ' flou' : ''}" r="3.5" cx="${at(i, x.c).split(',')[0]}" cy="${at(i, x.c).split(',')[1]}"/>`).join('')}
-    ${RANGS.map((r, i) => `<text class="cran" x="${X + 3}" y="${(Y - R * (i + 0.5) / 7 + 3).toFixed(1)}">${r}</text>`).join('')}${axes.map(label).join('')}</svg>`;
+    ${axes.map((x, i) => x.c == null ? '' : `<circle class="point${x.c >= 6 ? ' z r-Z' : ''}${x.conf < 0.5 ? ' flou' : ''}" r="3.5" cx="${at(i, x.c).split(',')[0]}" cy="${at(i, x.c).split(',')[1]}"/>`).join('')}
+    ${RANGS.slice(0, 6).map((r, i) => `<text class="cran" x="${X + 3}" y="${(Y - R * (i + 0.5) / 6 + 3).toFixed(1)}">${r}</text>`).join('')}${axes.map(label).join('')}</svg>`;
 }
 
 /* ---------- onglet Profil ---------- */

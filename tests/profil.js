@@ -83,9 +83,13 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // le trait continu suit la confiance, entier à 90 % ; le rang brille au-delà de 100 %
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
+ // la toile s'arrête à S ; un Z la dépasse, au-delà du nom de l'axe, et le dessin s'agrandit pour le montrer
+ const web=await q.evaluate(()=>{const d=document.createElement('div'),mk=l=>{d.innerHTML=toile(l.map((c,i)=>({a:{id:'a'+i,name:'Axe '+i},c,conf:1,list:[]})));const s=d.querySelector('svg'),r=[...s.querySelectorAll('.point')].map(p=>Math.round(Math.hypot(p.getAttribute('cx')-170,p.getAttribute('cy')-134)));return {r,view:s.getAttribute('viewBox'),crans:[...s.querySelectorAll('.cran')].map(e=>e.textContent).join(''),z:s.querySelectorAll('.point.z').length};};return [mk([5.99,3,1,3,2]),mk([6,6.9,1,3,2])];});
+ assert.deepEqual([web[0].r[0],web[0].view,web[0].crans,web[0].z],[92,'0 0 340 250','EDCBAS',0]);assert.deepEqual([web[1].r[0],web[1].r[1],web[1].z],[142,181,2]);assert.notEqual(web[1].view,'0 0 340 250');
  // le vieillissement se règle par axe, et par épreuve
  await q.click('#epreuves [data-axe=endurance]');assert.equal(await q.inputValue('#epreuves [data-x=vie]'),'6');assert((await q.textContent('#vietxt')).includes('50 % à six mois, 6 % à un an')||(await q.textContent('#vietxt')).includes('50 % à six mois'));
  // le poids de chaque épreuve dans son axe se règle ici ou dans sa fiche
+ assert.deepEqual(await q.evaluate(()=>['dips','militaire','m400','triple','semi','marathon'].map(id=>coefDe(epreuveDef(id)))),[1.5,.5,.5,.5,1,1]);
  const poidsDe=()=>q.evaluate(()=>epreuveIds().map(epreuveDef).filter(t=>t.axis==='endurance').map(t=>coefDe(t)));
  assert.deepEqual(await poidsDe(),[.5,1,1.5,1,1]);await q.selectOption('#epreuves [aria-label="Poids de 5 km"]','2');await shot('p11');
  await q.selectOption('#epreuves [data-x=vie]','12');assert((await q.textContent('#vietxt')).includes('78 % à six mois, 50 % à un an, 14 % à deux ans. Plus rien après 3,5 ans'));await shot('p9');await q.click('#epreuves [data-act=save]');assert.deepEqual(await poidsDe(),[.5,2,1.5,1,1]);
