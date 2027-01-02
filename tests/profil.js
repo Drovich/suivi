@@ -83,6 +83,13 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(p==='/')p='/ind
  // le trait continu suit la confiance, entier à 90 % ; le rang brille au-delà de 100 %
  assert.deepEqual(await q.evaluate(()=>[1,1.05].map(v=>sceau(3,v).includes('eclat'))),[false,true]);
  assert.deepEqual(await q.evaluate(()=>[.1,.45,.9].map(plein)),['0.111','0.500','1.000']);
+ // un côté modifié entraîne l'autre, dans les mêmes proportions, sans rien enregistrer pour lui
+ const prop=await q.evaluate(()=>{const keep=data.lib.epreuves,out={};data.lib.epreuves={gainage:{id:'gainage',marks:{h:[158,194,244,314,620,1200]},updatedAt:1}};const t=epreuveDef('gainage');out.f=t.marks.f;out.deduit=t.deduit;
+   data.lib.epreuves={lestee:{id:'lestee',marks:{h:[13,26,37,52,73,90]},updatedAt:1}};out.lest=epreuveDef('lestee').marks.f;
+   ouvrirEpreuve('lestee');fiche.ms.h=['20','30','40','55','75','95'];saveFiche();out.saved=Object.keys(data.lib.epreuves.lestee.marks);out.suit=epreuveDef('lestee').marks.f[0]>-5;data.lib.epreuves=keep;fiche=null;drawEpreuves();return out;});
+ assert.deepEqual(prop,{f:[96,126,168,216,450,960],deduit:'f',lest:[-5,4,12,23,38,50],saved:['h'],suit:true});
+ // l'épaulé est masqué au départ : l'explosivité repose sur trois épreuves
+ assert.deepEqual(await q.evaluate(()=>bilan().axes.find(x=>x.a.id==='explosivite').list.map(x=>x.t.id)),['detente','longueur','triple']);
  // la toile s'arrête à S ; un Z la dépasse, au-delà du nom de l'axe, et le dessin s'agrandit pour le montrer
  const web=await q.evaluate(()=>{const d=document.createElement('div'),mk=l=>{d.innerHTML=toile(l.map((c,i)=>({a:{id:'a'+i,name:'Axe '+i},c,conf:1,list:[]})));const s=d.querySelector('svg'),r=[...s.querySelectorAll('.point')].map(p=>Math.round(Math.hypot(p.getAttribute('cx')-170,p.getAttribute('cy')-134)));return {r,view:s.getAttribute('viewBox'),crans:[...s.querySelectorAll('.cran')].map(e=>e.textContent).join(''),z:s.querySelectorAll('.point.z').length};};return [mk([5.99,3,1,3,2]),mk([6,6.9,1,3,2])];});
  assert.deepEqual([web[0].r[0],web[0].view,web[0].crans,web[0].z],[92,'0 0 340 250','EDCBAS',0]);assert.deepEqual([web[1].r[0],web[1].r[1],web[1].z],[142,181,2]);assert.notEqual(web[1].view,'0 0 340 250');

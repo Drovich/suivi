@@ -31,7 +31,7 @@ const EPREUVES0 = {
   detente: { name: 'Détente verticale', axis: 'explosivite', unit: 'cm', tous: true, approx: [4, 5], age: 'detente', src: 'Moyenne de deux tables d’adultes sportifs ou non, de 20 à 39 ans (Eurofit et norme canadienne). Mesure : écart entre ta main bras levé, pieds à plat, et le point touché en sautant avec élan des bras. Une appli ou un tapis de saut donne quelques centimètres de moins.', marks: { h: [41, 47, 52, 57, 69, 90], f: [30, 34, 37, 42, 50, 64] } },
   longueur: { name: 'Saut en longueur sans élan', axis: 'explosivite', unit: 'cm', approx: [4, 5], age: 'longueur', src: 'Enquête nationale japonaise 2025, adultes de 20 à 39 ans qui font du sport au moins 3 fois par semaine : 224 cm de moyenne (hommes), 171 cm (femmes).', marks: { h: [203, 218, 231, 245, 283, 330], f: [151, 165, 177, 191, 226, 265] } },
   triple: { coef: 0.5, name: 'Triple bond sans élan', axis: 'explosivite', unit: 'cm', approx: TOUS, age: 'longueur', src: 'Estimé à partir du saut en longueur sans élan et de repères d’entraîneurs.', marks: { h: [570, 620, 670, 725, 860, 1040], f: [425, 470, 510, 565, 690, 835] } },
-  epaule: { auto: 'muscu|Épaulé debout', age: 'puissance', name: 'Épaulé debout (power clean)', axis: 'explosivite', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [65, 80, 95, 112.5, 140, 210], f: [40, 50, 57.5, 70, 85, 130] } },
+  epaule: { off: true, auto: 'muscu|Épaulé debout', age: 'puissance', name: 'Épaulé debout (power clean)', axis: 'explosivite', unit: 'kg', approx: [5], src: 'Strength Level (S : leur niveau « Élite »).', marks: { h: [65, 80, 95, 112.5, 140, 210], f: [40, 50, 57.5, 70, 85, 130] } },
   m60: { name: '60 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [9.3, 8.9, 8.6, 8.2, 7.4, 6.7], f: [10.4, 10, 9.6, 9.2, 8.3, 7.4] } },
   m100: { name: '100 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [14.9, 14.2, 13.7, 13.1, 11.6, 10.3], f: [17, 16.3, 15.7, 14.9, 13.1, 11.5] } },
   m200: { name: '200 m', axis: 'vitesse', unit: 'chrono', approx: TOUS, src: SPRINT, marks: { h: [32.3, 30.8, 29.5, 28, 24.3, 20.8], f: [37, 35.2, 33.7, 31.9, 27.6, 23.6] } },
@@ -53,8 +53,21 @@ for (const id in EPREUVES0) EPREUVES0[id].id = id;
 const axeDef = id => ({ ...AXES0[id], ...custom('axes', id) });
 const axeIds = () => allIds('axes', AXES0);
 function epreuveDef(id) {
-  const base = EPREUVES0[id], own = custom('epreuves', id);
-  return { ...base, ...own, marks: { ...base?.marks, ...own?.marks } };
+  const base = EPREUVES0[id], own = custom('epreuves', id), marks = { ...base?.marks, ...own?.marks };
+  // Barème hommes modifié sur une épreuve d'origine : celui des femmes suit, dans les mêmes proportions, tant qu'il n'est pas réglé à part.
+  let deduit;
+  if (base && own?.marks?.h && !own.marks.f) { marks.f = reporter(base, own.marks.h, 'h', 'f'); deduit = 'f'; }
+  return { ...base, ...own, marks, deduit };
+}
+// Rang par rang : le même écart relatif à l'original. Pour un lest, c'est le poids total (80 ou 65 kg de corps) qui compte.
+function reporter(t, change, de, vers) {
+  const corps = w => t.unit === 'lest' ? (w === 'f' ? 65 : 80) : 0, low = t.unit === 'chrono', pas = { kg: 0.5, chrono: 0.1 }[t.unit] || 1;
+  const out = t.marks[vers].map((v, i) => {
+    const x = (v + corps(vers)) * (change[i] + corps(de)) / (t.marks[de][i] + corps(de)) - corps(vers);
+    return t.unit === 'kg' ? Math.round(x * 2) / 2 : low && x < 60 ? Math.round(x * 10) / 10 : Math.round(x);
+  });
+  for (let j = 1; j < 6; j++) if (low ? out[j] >= out[j - 1] : out[j] <= out[j - 1]) out[j] = Math.round((out[j - 1] + (low ? -pas : pas)) * 10) / 10;
+  return out;
 }
 const epreuveIds = () => allIds('epreuves', EPREUVES0);
 const sens = t => UNITES[t.unit].low ? -1 : 1;

@@ -115,6 +115,7 @@ function epreuveHtml({ t, best, c, f, record }) {
     ${tip ? `<button type="button" class="ghost" data-compter="${esc(t.id)}">Compter ${esc(montre(t, tip.value))}, noté le ${esc(longDate(tip.date))}</button>` : ''}
     ${list.slice(0, 10).map(p => `<div class="item"><div>${esc(montre(t, p.value))}${p.r > 1 ? ` <span class="mut">estimé, ${esc(montre(t, p.w))} × ${p.r}</span>` : ''}${p === top ? ' <span class="ok">meilleure</span>' : ''}<div class="mut">${esc(longDate(p.date))}${p.auto ? ' · ' + esc(p.auto) : ''}</div></div>${p.auto ? '' : `<button type="button" class="ghost" data-rmperf="${esc(p.id)}" aria-label="Retirer cette perf">✕</button>`}</div>`).join('')}
     <div class="axe"><h3>Barème ${versus() === 'f' ? 'femmes' : 'hommes'}, ${AGES[trancheAge()][1].toLowerCase()}</h3><button type="button" class="ghost small" data-ep="${esc(t.id)}" data-seuils>Modifier les seuils</button></div>${baremeHtml(t, record)}
+    ${t.deduit === versus() ? '<div class="hint">Seuils femmes déduits de tes changements côté hommes.</div>' : ''}
     ${t.src || trancheAge() ? `<div class="hint">${esc(t.src || '')}${trancheAge() ? ' Seuils des moins de 40 ans, adaptés à cette tranche d’âge.' : ''}</div>` : ''}
     <button type="button" class="ghost" data-ep="${esc(t.id)}">Modifier l’épreuve</button></div></details>`;
 }
@@ -188,7 +189,7 @@ function seuilsHtml() {
   return `<h2 id="seuils">Seuils de chaque rang</h2>
     <p class="hint">Pour les moins de 40 ans. L’appli les adapte ensuite à ta tranche d’âge.</p>
     <div class="chips">${Object.entries(QUI).map(([k, l]) => `<button type="button" data-fwho="${k}" class="${f.who === k ? 'on' : ''}" aria-pressed="${f.who === k}">${l}</button>`).join('')}</div>
-    <p class="hint">${low ? 'Le temps à ne pas dépasser' : 'La perf minimum'} pour entrer dans le rang. ${MESURE[f.unit]} <b>Deux cases suffisent</b>, par exemple D et A : l’appli déduit les autres, en gris.${base ? ' Tout vider remet les seuils d’origine.' : ` Si tu laisses « ${QUI[f.who]} » vide, les seuils ${other} servent pour les deux.`}</p>
+    <p class="hint">${low ? 'Le temps à ne pas dépasser' : 'La perf minimum'} pour entrer dans le rang. ${MESURE[f.unit]} <b>Deux cases suffisent</b>, par exemple D et A : l’appli déduit les autres, en gris. Sur une épreuve d’origine, les seuils femmes suivent tes changements côté hommes tant que tu ne les règles pas à part.${base ? ' Tout vider remet les seuils d’origine.' : ` Si tu laisses « ${QUI[f.who]} » vide, les seuils ${other} servent pour les deux.`}</p>
     ${TOUS.map(i => `<label class="seuil"><span class="rang r-${RANGS[i + 1]}">${RANGS[i + 1]}</span><span>${NIVEAUX[i]}<small>mieux que ${BATTUS[i]}</small></span><input data-m="${i}" aria-label="Seuil du rang ${RANGS[i + 1]}" value="${esc(f.ms[f.who][i])}" placeholder="${esc(gris[i])}" inputmode="${TEMPS.includes(f.unit) ? 'text' : 'decimal'}"></label>`).join('')}`;
 }
 // Le vieillissement choisi dans la fiche, en clair.
@@ -258,6 +259,8 @@ function saveFiche() {
     const all = completer(read, f.unit);
     if (all.some((v, i) => (i && (down ? v >= all[i - 1] : v <= all[i - 1])) || (TEMPS.includes(f.unit) && v <= 0))) return no(`les seuils doivent ${down ? 'descendre' : 'monter'} de D à Z. Corrige-les, ou remplis-en un de plus.`);
     // Des seuils identiques à l'original ne sont pas recopiés : ils suivront ses mises à jour.
+    // Un côté jamais modifié à la main non plus : celui des femmes continue de suivre celui des hommes.
+    if (base && !custom('epreuves', f.key)?.marks?.[w] && casesDe(epreuveDef(f.key), w).every((s, i) => s === f.ms[w][i])) continue;
     if (base && all.every((v, i) => v === base.marks[w][i])) continue;
     marks[w] = all; guess[w] = TOUS.filter(i => read[i] == null);
   }
